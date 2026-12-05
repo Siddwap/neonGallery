@@ -291,8 +291,8 @@
             const MAX_PAGE_BUTTONS = 5;
 
             // Global state
-            let homeCurrentPage = 1; // Home page ka page number (Fix for refresh issue)
-            let currentPage = 1; // Generic current page (history/watchlist ke liye)
+            let homeCurrentPage = 1;
+            let currentPage = 1;
             let totalPages = 1;
             let isSearchMode = false;
             let isWatchlistMode = false;
@@ -363,9 +363,49 @@
                 }
             }
 
-            function shareLink(title, url) {
-                if (navigator.share) navigator.share({ title, text: 'Watch this video!', url }).catch(()=>{});
-                else window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`, '_blank');
+            // UPDATED: Share Logic with Image Support
+            async function shareLink(title, url, imageUrl) {
+                try {
+                    // Pehle check karo ki Native Share API available hai kya (Telegram/Mobile me hota hai)
+                    if (navigator.share) {
+                        const shareData = {
+                            title: title,
+                            text: `Watch "${title}" on Desi Gallery!\n${url}`,
+                            url: url
+                        };
+
+                        // Agar image ka link hai, toh use fetch karke File Object me convert karo
+                        if (imageUrl) {
+                            try {
+                                const response = await fetch(imageUrl);
+                                const blob = await response.blob();
+                                
+                                // Extension nikaalo (jpg, png, webp)
+                                let ext = 'jpg';
+                                if (imageUrl.includes('.png')) ext = 'png';
+                                else if (imageUrl.includes('.webp')) ext = 'webp';
+                                
+                                const file = new File([blob], `thumbnail.${ext}`, { type: blob.type || 'image/jpeg' });
+                                
+                                // Check karo ki browser is file ko share kar sakta hai kya
+                                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                                    shareData.files = [file];
+                                }
+                            } catch (err) {
+                                console.log("Image fetch failed for sharing, sharing text only", err);
+                            }
+                        }
+
+                        // Share window open karo
+                        await navigator.share(shareData);
+                        return; // Success
+                    }
+                } catch (err) {
+                    if (err.name !== 'AbortError') console.log('Share failed', err);
+                }
+
+                // Fallback: Agar navigator.share nahi hai, toh Telegram ka custom share URL use karo
+                window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`, '_blank');
             }
 
             function getWatchlist() { try { return JSON.parse(localStorage.getItem('neonWatchlist')) || []; } catch(e) { return []; } }
@@ -559,7 +599,8 @@
                     setTimeout(() => btn.style.color = '', 500);
                 } 
                 else if (btn.classList.contains('share-btn')) {
-                    shareLink(video.title, playerUrl);
+                    // Pass imageUrl as 3rd argument
+                    shareLink(video.title, playerUrl, video.thumbnail);
                 }
                 else if (btn.classList.contains('play-btn')) {
                     addToHistory(video);
@@ -603,8 +644,8 @@
                     isSearchMode = false; isWatchlistMode = false; isHistoryMode = false;
                     searchWrapper.classList.remove('show');
                     setActiveNav(navHome); toggleTGButton(false); 
-                    currentPage = page; // UI ke liye
-                    homeCurrentPage = page; // Home state update
+                    currentPage = page;
+                    homeCurrentPage = page;
                     
                     totalPages = homeCache.totalPages;
                     totalVideosEl.textContent = homeCache.totalVideos;
@@ -621,7 +662,7 @@
                 searchWrapper.classList.remove('show');
                 setActiveNav(navHome); toggleTGButton(false); 
                 currentPage = page;
-                homeCurrentPage = page; // Update Home state
+                homeCurrentPage = page;
 
                 showLoadingUI();
                 paginationSection.style.display = 'flex';
@@ -738,7 +779,6 @@
             // ==========================================
             // NAVIGATION BUTTONS
             // ==========================================
-            // FIX: Home button click par hamesha homeCurrentPage load hoga, na ki currentPage
             navHome.addEventListener('click', () => fetchPage(homeCurrentPage));
             
             navHistory.addEventListener('click', () => showHistory(1));
@@ -751,7 +791,7 @@
                 else if (isSearchMode) { fetchSearch(currentSearchQuery, 1); }
                 else { 
                     homeCache.page = 0; 
-                    fetchPage(homeCurrentPage, true); // Current Home page ko force refresh karo
+                    fetchPage(homeCurrentPage, true); 
                 }
             });
 
