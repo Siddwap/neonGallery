@@ -290,7 +290,6 @@
             const BOT_BASE = "https://t.me/neon_player_bot/app?startapp=";
             const MAX_PAGE_BUTTONS = 5;
 
-            // Global state
             let homeCurrentPage = 1;
             let currentPage = 1;
             let totalPages = 1;
@@ -363,49 +362,27 @@
                 }
             }
 
-            // UPDATED: Share Logic with Image Support
+            // UPDATED: Share Logic with URL Scheme (Preview Support)
             async function shareLink(title, url, imageUrl) {
-                try {
-                    // Pehle check karo ki Native Share API available hai kya (Telegram/Mobile me hota hai)
-                    if (navigator.share) {
-                        const shareData = {
-                            title: title,
-                            text: `Watch "${title}" on Desi Gallery!\n${url}`,
-                            url: url
+                // 1. Try Native Share (Only Text + Link for reliability)
+                if (navigator.share) {
+                    try {
+                        const shareData = { 
+                            title: title, 
+                            text: `Watch "${title}" on Desi Gallery!`, 
+                            url: url 
                         };
-
-                        // Agar image ka link hai, toh use fetch karke File Object me convert karo
-                        if (imageUrl) {
-                            try {
-                                const response = await fetch(imageUrl);
-                                const blob = await response.blob();
-                                
-                                // Extension nikaalo (jpg, png, webp)
-                                let ext = 'jpg';
-                                if (imageUrl.includes('.png')) ext = 'png';
-                                else if (imageUrl.includes('.webp')) ext = 'webp';
-                                
-                                const file = new File([blob], `thumbnail.${ext}`, { type: blob.type || 'image/jpeg' });
-                                
-                                // Check karo ki browser is file ko share kar sakta hai kya
-                                if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                                    shareData.files = [file];
-                                }
-                            } catch (err) {
-                                console.log("Image fetch failed for sharing, sharing text only", err);
-                            }
-                        }
-
-                        // Share window open karo
                         await navigator.share(shareData);
-                        return; // Success
+                        return;
+                    } catch (err) {
+                        if (err.name !== 'AbortError') console.log('Native share failed', err);
                     }
-                } catch (err) {
-                    if (err.name !== 'AbortError') console.log('Share failed', err);
                 }
 
-                // Fallback: Agar navigator.share nahi hai, toh Telegram ka custom share URL use karo
-                window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`, '_blank');
+                // 2. Fallback: Direct Telegram Share URL (Preview Image will be generated automatically by Telegram)
+                const shareText = `Watch "${title}" on Desi Gallery!`;
+                const tgShareUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(shareText)}`;
+                window.open(tgShareUrl, '_blank');
             }
 
             function getWatchlist() { try { return JSON.parse(localStorage.getItem('neonWatchlist')) || []; } catch(e) { return []; } }
@@ -599,7 +576,6 @@
                     setTimeout(() => btn.style.color = '', 500);
                 } 
                 else if (btn.classList.contains('share-btn')) {
-                    // Pass imageUrl as 3rd argument
                     shareLink(video.title, playerUrl, video.thumbnail);
                 }
                 else if (btn.classList.contains('play-btn')) {
@@ -632,9 +608,6 @@
                 pageNumbersEl.appendChild(createBtn('&#9654;', currentPage + 1, false, currentPage >= totalPages));
             }
 
-            // ==========================================
-            // MAIN FETCH FUNCTIONS
-            // ==========================================
             function fetchPage(page, forceRefresh = false) {
                 if (page < 1) return;
                 
@@ -776,9 +749,6 @@
                 else fetchPage(page);
             }
 
-            // ==========================================
-            // NAVIGATION BUTTONS
-            // ==========================================
             navHome.addEventListener('click', () => fetchPage(homeCurrentPage));
             
             navHistory.addEventListener('click', () => showHistory(1));
