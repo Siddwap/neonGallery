@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Desi Reels</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            background: #000;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, sans-serif;
+            color: #fff;
+            overscroll-behavior: none;
+            touch-action: pan-y;
+        }
+
+        /* ─── REELS CONTAINER ─── */
+        .reels-container {
+            width: 100vw;
+            height: 100vh;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scroll-behavior: smooth;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-y: contain;
+        }
+        .reels-container::-webkit-scrollbar { display: none; }
+
+        .reel-item {
+            width: 100vw;
+            height: 100vh;
+            scroll-snap-align: start;
+            scroll-snap-stop: always;
+            position: relative;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .reel-video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+        }
+
+        /* ─── LOADING SPINNER ─── */
+        .video-loader {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 56px;
+            height: 56px;
+            border: 3px solid rgba(0, 255, 255, 0.25);
+            border-top-color: #00ffff;
+            border-right-color: #ff00e0;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            z-index: 6;
+            display: none;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+        }
+        .reel-item.loading .video-loader { display: block; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Loading text */
+        .loader-text {
+            position: absolute;
+            top: calc(50% + 45px);
+            left: 50%;
+            transform: translateX(-50%);
+            color: #00ffff;
+            font-size: 0.8rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            z-index: 6;
+            display: none;
+            text-shadow: 0 0 8px rgba(0, 255, 255, 0.6);
+            animation: pulseText 1.5s ease-in-out infinite;
+        }
+        .reel-item.loading .loader-text { display: block; }
+
+        @keyframes pulseText {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        /* ─── OVERLAY ─── */
+        .reel-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .reel-close {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            width: 40px;
+            height: 40px;
+            background: rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 1.3rem;
+            cursor: pointer;
+            pointer-events: auto;
+            backdrop-filter: blur(10px);
+            transition: all 0.2s;
+            z-index: 20;
+        }
+
+        /* ─── BOTTOM INFO ─── */
+        .reel-info {
+            position: absolute;
+            bottom: 130px;
+            left: 16px;
+            right: 90px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .reel-user {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+            letter-spacing: 0.5px;
+        }
+
+        .reel-title {
+            font-size: 0.9rem;
+            font-weight: 400;
+            color: #fff;
+            line-height: 1.4;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .reel-stats {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.78rem;
+            color: rgba(255, 255, 255, 0.85);
+            margin-top: 4px;
+        }
+        .reel-stats span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+        }
+
+        /* ─── RIGHT SIDE ACTIONS ─── */
+        .reel-actions {
+            position: absolute;
+            right: 10px;
+            bottom: 140px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            align-items: center;
+            pointer-events: auto;
+            z-index: 20;
+        }
+
+        .action-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            color: #fff;
+            font-size: 0.7rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+        }
+
+        .action-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            backdrop-filter: blur(8px);
+            transition: all 0.2s;
+        }
+
+        .action-btn:active .action-icon {
+            transform: scale(0.92);
+        }
+
+        .action-btn.liked .action-icon {
+            color: #ff2d7a;
+            border-color: #ff2d7a;
+            box-shadow: 0 0 15px rgba(255, 45, 122, 0.6);
+            animation: heartBeat 0.4s ease;
+        }
+        @keyframes heartBeat {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+
+        .action-count {
+            font-size: 0.7rem;
+            color: #fff;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+        }
+
+        /* ─── TIMELINE / PROGRESS BAR (Instagram style) ─── */
+        .timeline-wrapper {
+            position: absolute;
+            bottom: 95px;
+            left: 16px;
+            right: 16px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            pointer-events: auto;
+            z-index: 20;
+            cursor: pointer;
+        }
+
+        .timeline-track {
+            position: relative;
+            width: 100%;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 2px;
+            overflow: visible;
+        }
+
+        .timeline-fill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00f0ff, #ff00e0);
+            border-radius: 2px;
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.7);
+            pointer-events: none;
+        }
+
+        .timeline-thumb {
+            position: absolute;
+            top: 50%;
+            left: 0%;
+            width: 12px;
+            height: 12px;
+            background: #fff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.9);
+            pointer-events: none;
+            transition: transform 0.15s;
+        }
+
+        .timeline-wrapper:active .timeline-thumb {
+            transform: translate(-50%, -50%) scale(1.4);
+        }
+
+        /* Time labels */
+        .timeline-times {
+            position: absolute;
+            bottom: -18px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.65rem;
+            color: rgba(255, 255, 255, 0.75);
+            text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+            pointer-events: none;
+        }
+
+        /* ─── PLAY/PAUSE INDICATOR ─── */
+        .play-pause-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px;
+            height: 80px;
+            background: rgba(0, 0, 0, 0.55);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: #fff;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 12;
+            transition: opacity 0.3s;
+        }
+        .play-pause-indicator.show { opacity: 1; }
+
+        /* ─── LOAD MORE / BOTTOM INDICATOR ─── */
+        .load-more-indicator {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.75);
+            padding: 8px 18px;
+            border-radius: 20px;
+            color: #00ffff;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            z-index: 100;
+            display: none;
+        }
+        .load-more-indicator.show { display: block; }
+
+        /* ─── BACK BUTTON ─── */
+        .back-btn {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 200;
+            width: 40px;
+            height: 40px;
+            background: rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(0, 255, 255, 0.35);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #00ffff;
+            font-size: 1.2rem;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            transition: all 0.2s;
+        }
+
+        /* ─── EMPTY STATE ─── */
+        .empty-state {
+            position: fixed;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            color: #fff;
+            gap: 16px;
+            z-index: 300;
+        }
+        .empty-state.show { display: flex; }
+        .empty-state .icon { font-size: 4rem; opacity: 0.5; }
+        .empty-state p { color: #8ea8c4; font-size: 1rem; }
+
+        /* ─── SWIPE HINT ─── */
+        .swipe-hint {
+            position: fixed;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.55);
+            font-size: 0.75rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            z-index: 50;
+            animation: hintFade 2.5s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes hintFade {
+            0%, 100% { opacity: 0.3; transform: translateX(-50%) translateY(0); }
+            50% { opacity: 0.9; transform: translateX(-50%) translateY(-6px); }
+        }
+    </style>
+</head>
+<body>
+
+    <button class="back-btn" id="backBtn">←</button>
+    <div class="reels-container" id="reelsContainer"></div>
+    <div class="load-more-indicator" id="loadMoreIndicator">⏳ Loading more reels...</div>
+    <div class="empty-state" id="emptyState">
+        <div class="icon">🎬</div>
+        <p>No reels available. Try again later.</p>
+    </div>
+
+    <script>
+        (function() {
+            // ─── TELEGRAM INIT ───
+            const tg = window.Telegram?.WebApp;
+            if (tg) {
+                tg.ready();
+                tg.expand();
+                if (tg.BackButton) {
+                    tg.BackButton.show();
+                    tg.BackButton.onClick(() => window.location.href = 'index.html');
+                }
+            }
+
+            // ─── CONFIG ───
+            const API_BASE = "https://desireels.kahanicoactail.workers.dev/api/feed/archive?mode=explore";
+            const LIMIT = 30;
+
+            // ─── STATE ───
+            let offset = 0;
+            let hasMore = true;
+            let isLoading = false;
+            let loadedReels = [];
+            const likedSet = new Set();
+            let activeVideoIndex = -1;
+            let observerRef = null;
+
+            // ─── ELEMENTS ───
+            const reelsContainer = document.getElementById('reelsContainer');
+            const loadMoreIndicator = document.getElementById('loadMoreIndicator');
+            const emptyState = document.getElementById('emptyState');
+            const backBtn = document.getElementById('backBtn');
+
+            backBtn.addEventListener('click', () => window.location.href = 'index.html');
+
+            // ─── HELPERS ───
+            function escapeHtml(text) {
+                if (!text) return '';
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            function formatNumber(n) {
+                if (!n) return '0';
+                if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+                if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+                return String(n);
+            }
+
+            function formatTime(sec) {
+                if (!sec || sec < 0) return '0:00';
+                const m = Math.floor(sec / 60);
+                const s = Math.floor(sec % 60);
+                return `${m}:${String(s).padStart(2, '0')}`;
+            }
+
+            // ─── FETCH REELS ───
+            async function fetchReels() {
+                if (isLoading || !hasMore) return;
+                isLoading = true;
+                loadMoreIndicator.classList.add('show');
+
+                try {
+                    const res = await fetch(`${API_BASE}&offset=${offset}&limit=${LIMIT}`);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+
+                    if (!data.videos || data.videos.length === 0) {
+                        hasMore = false;
+                        loadMoreIndicator.classList.remove('show');
+                        if (loadedReels.length === 0) emptyState.classList.add('show');
+                        isLoading = false;
+                        return;
+                    }
+
+                    const newReels = data.videos;
+                    loadedReels = loadedReels.concat(newReels);
+
+                    newReels.forEach((reel, idx) => {
+                        renderReel(reel, loadedReels.length - newReels.length + idx);
+                    });
+
+                    offset += newReels.length;
+                    if (data.has_more === false || newReels.length < LIMIT) hasMore = false;
+
+                    // Observe newly added items
+                    setupObserver();
+
+                } catch (e) {
+                    console.error('Fetch reels failed:', e);
+                    if (loadedReels.length === 0) emptyState.classList.add('show');
+                } finally {
+                    isLoading = false;
+                    loadMoreIndicator.classList.remove('show');
+                }
+            }
+
+            // ─── RENDER SINGLE REEL ───
+            function renderReel(reel, index) {
+                const item = document.createElement('div');
+                item.className = 'reel-item loading'; // Start with loading state
+                item.dataset.id = reel.id || `reel-${index}`;
+                item.dataset.index = index;
+
+                const initialLikes = reel.likes_count || 0;
+                const isLiked = likedSet.has(reel.id);
+                const displayLikes = isLiked ? initialLikes + 1 : initialLikes;
+                const videoUrl = reel.video_url || '';
+                const posterUrl = reel.poster_url || '';
+                const duration = reel.duration || 0;
+
+                item.innerHTML = `
+                    <video class="reel-video" 
+                           src="${videoUrl}"
+                           poster="${posterUrl}"
+                           playsinline
+                           webkit-playsinline
+                           preload="metadata"
+                           loop
+                           muted></video>
+                    
+                    <div class="video-loader"></div>
+                    <div class="loader-text">Loading...</div>
+                    <div class="play-pause-indicator">▶</div>
+                    
+                    <div class="reel-overlay">
+                        <div class="reel-info">
+                            <div class="reel-user">@DesiReels</div>
+                            <div class="reel-title">${escapeHtml(reel.title || 'Untitled')}</div>
+                            <div class="reel-stats">
+                                <span>👁️ ${formatNumber(reel.views_count || 0)}</span>
+                                <span>❤️ ${formatNumber(displayLikes)}</span>
+                            </div>
+                        </div>
+                        
+                        <div class="reel-actions">
+                            <button class="action-btn like-btn ${isLiked ? 'liked' : ''}" data-id="${reel.id}">
+                                <div class="action-icon">${isLiked ? '❤️' : '🤍'}</div>
+                                <div class="action-count like-count">${formatNumber(displayLikes)}</div>
+                            </button>
+                            <button class="action-btn comment-btn" data-id="${reel.id}">
+                                <div class="action-icon">💬</div>
+                                <div class="action-count">${Math.floor(Math.random() * 50)}</div>
+                            </button>
+                            <button class="action-btn share-btn" data-id="${reel.id}">
+                                <div class="action-icon">📤</div>
+                                <div class="action-count">Share</div>
+                            </button>
+                            <button class="action-btn mute-btn">
+                                <div class="action-icon mute-icon">🔊</div>
+                            </button>
+                        </div>
+
+                        <!-- TIMELINE -->
+                        <div class="timeline-wrapper">
+                            <div class="timeline-track">
+                                <div class="timeline-fill"></div>
+                                <div class="timeline-thumb"></div>
+                            </div>
+                            <div class="timeline-times">
+                                <span class="time-current">0:00</span>
+                                <span class="time-total">${formatTime(duration)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                reelsContainer.appendChild(item);
+
+                // ─── ELEMENT REFERENCES ───
+                const video = item.querySelector('.reel-video');
+                const playPauseIndicator = item.querySelector('.play-pause-indicator');
+                const muteIcon = item.querySelector('.mute-icon');
+                const muteBtn = item.querySelector('.mute-btn');
+                const timelineWrapper = item.querySelector('.timeline-wrapper');
+                const timelineTrack = item.querySelector('.timeline-track');
+                const timelineFill = item.querySelector('.timeline-fill');
+                const timelineThumb = item.querySelector('.timeline-thumb');
+                const timeCurrent = item.querySelector('.time-current');
+                const timeTotal = item.querySelector('.time-total');
+
+                // ─── VIDEO EVENTS ───
+                video.addEventListener('loadstart', () => item.classList.add('loading'));
+                video.addEventListener('waiting', () => item.classList.add('loading'));
+                video.addEventListener('canplay', () => item.classList.remove('loading'));
+                video.addEventListener('playing', () => item.classList.remove('loading'));
+                video.addEventListener('loadedmetadata', () => {
+                    if (video.duration && isFinite(video.duration)) {
+                        timeTotal.textContent = formatTime(video.duration);
+                    }
+                    item.classList.remove('loading');
+                });
+                video.addEventListener('error', () => {
+                    item.classList.remove('loading');
+                    console.warn('Video error:', videoUrl);
+                    if (video.poster) {
+                        item.style.background = `url(${video.poster}) center/contain no-repeat`;
+                    }
+                });
+
+                // ─── TIMELINE UPDATE ───
+                function updateTimeline() {
+                    if (!video.duration || !isFinite(video.duration)) return;
+                    const pct = (video.currentTime / video.duration) * 100;
+                    timelineFill.style.width = pct + '%';
+                    timelineThumb.style.left = pct + '%';
+                    timeCurrent.textContent = formatTime(video.currentTime);
+                }
+                video.addEventListener('timeupdate', updateTimeline);
+
+                // ─── TIMELINE SEEK (drag/click) ───
+                let isSeeking = false;
+                function seekFromEvent(e) {
+                    const rect = timelineTrack.getBoundingClientRect();
+                    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                    let pct = (clientX - rect.left) / rect.width;
+                    pct = Math.max(0, Math.min(1, pct));
+                    if (video.duration && isFinite(video.duration)) {
+                        video.currentTime = pct * video.duration;
+                        updateTimeline();
+                    }
+                }
+
+                timelineWrapper.addEventListener('mousedown', (e) => {
+                    e.stopPropagation();
+                    isSeeking = true;
+                    seekFromEvent(e);
+                });
+                timelineWrapper.addEventListener('mousemove', (e) => {
+                    if (isSeeking) seekFromEvent(e);
+                });
+                document.addEventListener('mouseup', () => { isSeeking = false; });
+
+                timelineWrapper.addEventListener('touchstart', (e) => {
+                    e.stopPropagation();
+                    isSeeking = true;
+                    seekFromEvent(e);
+                }, { passive: true });
+                timelineWrapper.addEventListener('touchmove', (e) => {
+                    if (isSeeking) {
+                        e.preventDefault();
+                        seekFromEvent(e);
+                    }
+                }, { passive: false });
+                timelineWrapper.addEventListener('touchend', () => { isSeeking = false; });
+
+                // ─── LIKE ───
+                const likeBtn = item.querySelector('.like-btn');
+                const likeCountEl = item.querySelector('.like-count');
+                let currentLikes = displayLikes;
+                let isLikedNow = isLiked;
+
+                likeBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (isLikedNow) {
+                        isLikedNow = false;
+                        likedSet.delete(reel.id);
+                        currentLikes = Math.max(0, currentLikes - 1);
+                        likeBtn.classList.remove('liked');
+                        likeBtn.querySelector('.action-icon').textContent = '🤍';
+                    } else {
+                        isLikedNow = true;
+                        likedSet.add(reel.id);
+                        currentLikes = currentLikes + 1;
+                        likeBtn.classList.add('liked');
+                        likeBtn.querySelector('.action-icon').textContent = '❤️';
+                    }
+                    likeCountEl.textContent = formatNumber(currentLikes);
+                    const statLikes = item.querySelector('.reel-stats span:nth-child(2)');
+                    if (statLikes) statLikes.textContent = `❤️ ${formatNumber(currentLikes)}`;
+                });
+
+                // ─── COMMENT ───
+                const commentBtn = item.querySelector('.comment-btn');
+                commentBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const comment = prompt("💬 Add a comment:");
+                    if (comment && comment.trim()) alert("✅ Comment posted! (Demo)");
+                });
+
+                // ─── SHARE ───
+                const shareBtn = item.querySelector('.share-btn');
+                shareBtn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const shareData = {
+                        title: reel.title || 'Desi Reels',
+                        text: 'Watch this amazing reel on Desi Reels!',
+                        url: window.location.href
+                    };
+                    if (navigator.share) {
+                        try { await navigator.share(shareData); }
+                        catch (err) { if (err.name !== 'AbortError') console.log('Share failed', err); }
+                    } else {
+                        try {
+                            await navigator.clipboard.writeText(window.location.href);
+                            alert("🔗 Link copied!");
+                        } catch (err) {
+                            window.open(`https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent('Watch this reel!')}`, '_blank');
+                        }
+                    }
+                });
+
+                // ─── MUTE ───
+                muteBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    video.muted = !video.muted;
+                    muteIcon.textContent = video.muted ? '🔇' : '🔊';
+                });
+
+                // ─── TAP TO PLAY/PAUSE ───
+                video.addEventListener('click', () => {
+                    if (video.paused) {
+                        video.play().catch(() => {});
+                        playPauseIndicator.textContent = '▶';
+                    } else {
+                        video.pause();
+                        playPauseIndicator.textContent = '⏸';
+                    }
+                    playPauseIndicator.classList.add('show');
+                    setTimeout(() => playPauseIndicator.classList.remove('show'), 500);
+                });
+            }
+
+            // ─── INTERSECTION OBSERVER (AUTO-PLAY ON SCROLL) ───
+            function setupObserver() {
+                if (observerRef) observerRef.disconnect();
+
+                observerRef = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        const item = entry.target;
+                        const video = item.querySelector('.reel-video');
+                        if (!video) return;
+
+                        if (entry.isIntersecting && entry.intersectionRatio >= 0.7) {
+                            // This reel is now active
+                            const idx = parseInt(item.dataset.index);
+                            activeVideoIndex = idx;
+
+                            // Pause all other videos
+                            document.querySelectorAll('.reel-video').forEach(v => {
+                                if (v !== video) {
+                                    v.pause();
+                                    v.currentTime = 0;
+                                }
+                            });
+
+                            // Auto-play this video
+                            video.muted = false;
+                            const muteIcon = item.querySelector('.mute-icon');
+                            if (muteIcon) muteIcon.textContent = '🔊';
+
+                            video.play().catch(err => {
+                                // If autoplay blocked, try muted
+                                console.warn('Autoplay blocked, trying muted');
+                                video.muted = true;
+                                if (muteIcon) muteIcon.textContent = '🔇';
+                                video.play().catch(() => {});
+                            });
+                        } else if (entry.intersectionRatio < 0.3) {
+                            // Not visible - pause
+                            video.pause();
+                        }
+                    });
+                }, {
+                    root: reelsContainer,
+                    threshold: [0.3, 0.7]
+                });
+
+                document.querySelectorAll('.reel-item').forEach(item => {
+                    observerRef.observe(item);
+                });
+            }
+
+            // ─── INFINITE SCROLL ───
+            reelsContainer.addEventListener('scroll', () => {
+                const scrollTop = reelsContainer.scrollTop;
+                const scrollHeight = reelsContainer.scrollHeight;
+                const clientHeight = reelsContainer.clientHeight;
+
+                const remaining = scrollHeight - scrollTop - clientHeight;
+                const itemHeight = window.innerHeight;
+                if (remaining < itemHeight * 3 && !isLoading && hasMore) {
+                    fetchReels();
+                }
+            });
+
+            // ─── INIT ───
+            fetchReels();
+
+            // ─── VISIBILITY CHANGE ───
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    document.querySelectorAll('.reel-video').forEach(v => v.pause());
+                } else {
+                    const items = document.querySelectorAll('.reel-item');
+                    items.forEach(item => {
+                        const rect = item.getBoundingClientRect();
+                        if (rect.top >= -50 && rect.top < window.innerHeight / 2) {
+                            const video = item.querySelector('.reel-video');
+                            if (video) video.play().catch(() => {});
+                        }
+                    });
+                }
+            });
+
+            // ─── KEYBOARD NAVIGATION ───
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    const items = document.querySelectorAll('.reel-item');
+                    const currentIdx = Array.from(items).findIndex(item => {
+                        const rect = item.getBoundingClientRect();
+                        return rect.top >= -50 && rect.top < window.innerHeight / 2;
+                    });
+                    if (e.key === 'ArrowDown' && currentIdx < items.length - 1) {
+                        items[currentIdx + 1].scrollIntoView({ behavior: 'smooth' });
+                    } else if (e.key === 'ArrowUp' && currentIdx > 0) {
+                        items[currentIdx - 1].scrollIntoView({ behavior: 'smooth' });
+                    }
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
