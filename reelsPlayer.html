@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Desi Reels</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- MONETAG AD SDK                              -->
+    <!-- ═══════════════════════════════════════════ -->
+    <script src='//libtl.com/sdk.js' data-zone='12609529' data-sdk='show_12609529'></script>
+
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
@@ -200,11 +206,31 @@
         .empty-state.show { display: flex; }
         .empty-state .icon { font-size: 4rem; opacity: 0.5; }
         .empty-state p { color: #8ea8c4; font-size: 1rem; }
+
+        /* Ad indicator (optional visual feedback) */
+        .ad-indicator {
+            position: fixed;
+            top: 70px;
+            right: 16px;
+            background: rgba(0, 0, 0, 0.75);
+            color: #ffd700;
+            font-size: 0.7rem;
+            padding: 4px 10px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 215, 0, 0.4);
+            z-index: 100;
+            display: none;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            backdrop-filter: blur(10px);
+        }
+        .ad-indicator.show { display: block; }
     </style>
 </head>
 <body>
 
     <button class="back-btn" id="backBtn">←</button>
+    <div class="ad-indicator" id="adIndicator">Ad Loading...</div>
 
     <div class="tap-to-play" id="tapToPlay">
         <div class="tap-play-btn">▶</div>
@@ -220,6 +246,7 @@
 
     <script>
         (function() {
+            // ─── TELEGRAM INIT ───
             const tg = window.Telegram?.WebApp;
             if (tg) {
                 tg.ready();
@@ -230,10 +257,23 @@
                 }
             }
 
+            // ─── CONFIG ───
             const API_BASE = "https://desireels.kahanicoactail.workers.dev/api/feed/archive?mode=explore";
             const LIMIT = 30;
-            const MAX_RANDOM_PAGE = 50; // 0 se 50 tak random page number
+            const MAX_RANDOM_PAGE = 50;
 
+            // ═══════════════════════════════════════════
+            // 📺 MONETAG AD CONFIG
+            // ═══════════════════════════════════════════
+            const AD_CONFIG = {
+                AD_FREQUENCY: 3,            // Har 3 video ke baad ad
+                FIRST_VISIT_FREE_VIDEOS: 3, // Pehli baar 3 videos free
+                ENABLED: true,              // Ad enable/disable toggle
+            };
+
+            // ═══════════════════════════════════════════
+            // STATE
+            // ═══════════════════════════════════════════
             let offset = 0;
             let hasMore = true;
             let isLoading = false;
@@ -242,32 +282,143 @@
             let observerRef = null;
             let audioUnlocked = false;
             let isMutedByUser = false;
-
-            // 🎲 Random offset tracking
             const usedOffsets = new Set();
 
+            // Ad tracking state
+            let videosWatchedCount = 0;       // Kitne videos user ne dekhe
+            let isFirstVisit = true;           // Pehli visit par free videos
+            let adCurrentlyPlaying = false;    // Ad chal raha hai?
+            let lastAdTime = 0;                // Last ad ka timestamp (30s interval check)
+
+            // ─── ELEMENTS ───
             const reelsContainer = document.getElementById('reelsContainer');
             const loadMoreIndicator = document.getElementById('loadMoreIndicator');
             const emptyState = document.getElementById('emptyState');
             const backBtn = document.getElementById('backBtn');
             const tapToPlay = document.getElementById('tapToPlay');
+            const adIndicator = document.getElementById('adIndicator');
 
             backBtn.addEventListener('click', () => window.location.href = 'index.html');
 
             // ═══════════════════════════════════════════
-            // 🎲 RANDOM OFFSET GENERATOR
+            // 📺 MONETAG AD SHOW LOGIC
+            // ═══════════════════════════════════════════
+            async function showReelsAd() {
+                if (!AD_CONFIG.ENABLED || adCurrentlyPlaying) return false;
+
+                // Check Monetag SDK loaded?
+                const showFn = window['show_12609529'];
+                if (typeof showFn !== 'function') {
+                    console.warn('⚠️ Monetag SDK not loaded');
+                    return false;
+                }
+
+                // 30 sec interval check (capping)
+                const now = Date.now();
+                if (lastAdTime > 0 && (now - lastAdTime) < 30000) {
+                    console.log('⏳ Ad interval not passed (30s)');
+                    return false;
+                }
+
+                adCurrentlyPlaying = true;
+                adIndicator.classList.add('show');
+                adIndicator.textContent = 'Ad Loading...';
+
+                // Pause current video during ad
+                const currentVideo = getCurrentVideo();
+                if (currentVideo) currentVideo.pause();
+
+                try {
+                    // Try In-App Interstitial first
+                    console.log('🎬 Showing In-App Interstitial ad...');
+                    await showFn({
+                        type: 'inApp',
+                        inAppSettings: {
+                            frequency: 1,     // Ek baar
+                            capping: 0.1,     // 6 min capping
+                            interval: 30,     // 30s interval
+                            timeout: 0,       // Turant
+                            everyPage: false
+                        }
+                    });
+
+                    console.log('✅ In-App ad shown');
+                    lastAdTime = Date.now();
+                    return true;
+
+                } catch (e) {
+                    console.warn('⚠️ In-App ad failed, trying Rewarded Popup:', e);
+                    // Fallback: Rewarded Popup
+                    try {
+                        await showFn('pop');
+                        console.log('✅ Rewarded Popup ad shown');
+                        lastAdTime = Date.now();
+                        return true;
+                    } catch (e2) {
+                        console.warn('⚠️ Rewarded Popup also failed:', e2);
+                        return false;
+                    }
+                } finally {
+                    adCurrentlyPlaying = false;
+                    adIndicator.classList.remove('show');
+
+                    // Resume current video after ad
+                    const cv = getCurrentVideo();
+                    if (cv && audioUnlocked) {
+                        safePlay(cv, cv.parentElement, !isMutedByUser);
+                    }
+                }
+            }
+
+            // Current visible video find karo
+            function getCurrentVideo() {
+                const items = document.querySelectorAll('.reel-item');
+                for (const item of items) {
+                    const rect = item.getBoundingClientRect();
+                    if (rect.top >= -50 && rect.top < window.innerHeight / 2) {
+                        return item.querySelector('.reel-video');
+                    }
+                }
+                return null;
+            }
+
+            // ═══════════════════════════════════════════
+            // 🎯 AD TRIGGER ON VIDEO SWITCH
+            // ═══════════════════════════════════════════
+            function onVideoSwitch() {
+                if (!AD_CONFIG.ENABLED) return;
+
+                videosWatchedCount++;
+                console.log(`📊 Video count: ${videosWatchedCount} (${isFirstVisit ? 'first visit' : 'regular'})`);
+
+                // Pehli visit: free videos
+                if (isFirstVisit && videosWatchedCount <= AD_CONFIG.FIRST_VISIT_FREE_VIDEOS) {
+                    return;
+                }
+
+                // First visit khatam
+                if (isFirstVisit && videosWatchedCount > AD_CONFIG.FIRST_VISIT_FREE_VIDEOS) {
+                    isFirstVisit = false;
+                }
+
+                // Har N video ke baad ad
+                if (videosWatchedCount >= AD_CONFIG.AD_FREQUENCY) {
+                    videosWatchedCount = 0;
+                    showReelsAd();
+                }
+            }
+
+            // ═══════════════════════════════════════════
+            // 🎲 RANDOM OFFSET
             // ═══════════════════════════════════════════
             function generateRandomOffset() {
                 let attempts = 0;
                 const maxAttempts = 20;
 
                 while (attempts < maxAttempts) {
-                    // 0 se 50 ke beech random number
                     const randomPage = Math.floor(Math.random() * (MAX_RANDOM_PAGE + 1));
-                    // Formula: (random × 30) + 30
                     const newOffset = (randomPage * LIMIT) + LIMIT;
 
-                    // Agar pehle use nahi hua hai toh return karo
                     if (!usedOffsets.has(newOffset)) {
                         usedOffsets.add(newOffset);
                         console.log(`🎲 Random page: ${randomPage} → Offset: ${newOffset}`);
@@ -276,7 +427,6 @@
                     attempts++;
                 }
 
-                // Fallback: agar sab offsets use ho gaye, toh normal sequential
                 const fallbackOffset = offset + LIMIT;
                 usedOffsets.add(fallbackOffset);
                 console.log(`📌 Fallback offset: ${fallbackOffset}`);
@@ -304,9 +454,17 @@
                 return `${m}:${String(s).padStart(2, '0')}`;
             }
 
-            // ─── SAFE PLAY FUNCTION ───
+            // ═══════════════════════════════════════════
+            // SAFE PLAY FUNCTION
+            // ═══════════════════════════════════════════
             async function safePlay(video, item, tryUnmuted = true, retryCount = 0) {
                 if (!video) return false;
+
+                // Ad chal raha hai? Toh play mat karo
+                if (adCurrentlyPlaying) {
+                    console.log('⏸ Ad playing, skipping play');
+                    return false;
+                }
 
                 if (video.readyState < 2) {
                     item.classList.add('loading');
@@ -410,14 +568,13 @@
             tapToPlay.addEventListener('touchstart', unlockAndPlay, { once: true });
 
             // ═══════════════════════════════════════════
-            // FETCH REELS WITH RANDOM OFFSET
+            // FETCH REELS
             // ═══════════════════════════════════════════
             async function fetchReels(useRandomOffset = true) {
                 if (isLoading || !hasMore) return;
                 isLoading = true;
                 loadMoreIndicator.classList.add('show');
 
-                // 🎲 Random offset generate karo
                 const requestOffset = useRandomOffset ? generateRandomOffset() : offset;
 
                 try {
@@ -440,10 +597,8 @@
                         renderReel(reel, loadedReels.length - newReels.length + idx);
                     });
 
-                    // Offset update karo (for fallback)
                     offset = requestOffset + newReels.length;
 
-                    // has_more check
                     if (data.has_more === false || newReels.length < LIMIT) {
                         hasMore = false;
                     }
@@ -504,7 +659,7 @@
                                 <div class="action-icon">💬</div>
                                 <div class="action-count">${Math.floor(Math.random() * 50)}</div>
                             </button>
-                            <button class="action-btn share-btn" data-id="https://t.me/desihub699_bot">
+                            <button class="action-btn share-btn" data-id="${reel.id}">
                                 <div class="action-icon">📤</div>
                                 <div class="action-count">Share</div>
                             </button>
@@ -583,22 +738,11 @@
                     }
                 }
 
-                timelineWrapper.addEventListener('mousedown', (e) => {
-                    e.stopPropagation();
-                    isSeeking = true;
-                    seekFromEvent(e);
-                });
+                timelineWrapper.addEventListener('mousedown', (e) => { e.stopPropagation(); isSeeking = true; seekFromEvent(e); });
                 timelineWrapper.addEventListener('mousemove', (e) => { if (isSeeking) seekFromEvent(e); });
                 document.addEventListener('mouseup', () => { isSeeking = false; });
-
-                timelineWrapper.addEventListener('touchstart', (e) => {
-                    e.stopPropagation();
-                    isSeeking = true;
-                    seekFromEvent(e);
-                }, { passive: true });
-                timelineWrapper.addEventListener('touchmove', (e) => {
-                    if (isSeeking) { e.preventDefault(); seekFromEvent(e); }
-                }, { passive: false });
+                timelineWrapper.addEventListener('touchstart', (e) => { e.stopPropagation(); isSeeking = true; seekFromEvent(e); }, { passive: true });
+                timelineWrapper.addEventListener('touchmove', (e) => { if (isSeeking) { e.preventDefault(); seekFromEvent(e); } }, { passive: false });
                 timelineWrapper.addEventListener('touchend', () => { isSeeking = false; });
 
                 const likeBtn = item.querySelector('.like-btn');
@@ -639,17 +783,17 @@
                     const shareData = {
                         title: reel.title || 'Desi Reels',
                         text: 'Watch this amazing reel on Desi Reels!',
-                        url: "https://t.me/desihub699_bot"
+                        url: window.location.href
                     };
                     if (navigator.share) {
                         try { await navigator.share(shareData); }
                         catch (err) { if (err.name !== 'AbortError') console.log('Share failed', err); }
                     } else {
                         try {
-                            await navigator.clipboard.writeText("https://t.me/desihub699_bot");
+                            await navigator.clipboard.writeText(window.location.href);
                             alert("🔗 Link copied!");
                         } catch (err) {
-                            window.open(`https://t.me/share/url?url=https://t.me/desihub699_bot&text=${encodeURIComponent('Watch this reel!')}`, '_blank');
+                            window.open(`https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent('Watch this reel!')}`, '_blank');
                         }
                     }
                 });
@@ -697,6 +841,10 @@
                                 if (v !== video) { v.pause(); v.currentTime = 0; }
                             });
 
+                            // 🎯 Ad trigger on video switch
+                            onVideoSwitch();
+
+                            // Play video (if ad not running)
                             safePlay(video, item, !isMutedByUser);
 
                             const nextItem = document.querySelector(`.reel-item[data-index="${parseInt(item.dataset.index) + 1}"]`);
@@ -719,12 +867,10 @@
                 const clientHeight = reelsContainer.clientHeight;
                 const remaining = scrollHeight - scrollTop - clientHeight;
                 if (remaining < window.innerHeight * 3 && !isLoading && hasMore) {
-                    // 🎲 Random offset for next batch
                     fetchReels(true);
                 }
             });
 
-            // 🎲 First load with random offset
             fetchReels(true);
 
             document.addEventListener('visibilitychange', () => {
@@ -736,7 +882,7 @@
                         const rect = item.getBoundingClientRect();
                         if (rect.top >= -50 && rect.top < window.innerHeight / 2) {
                             const video = item.querySelector('.reel-video');
-                            if (video) safePlay(video, item, !isMutedByUser);
+                            if (video && !adCurrentlyPlaying) safePlay(video, item, !isMutedByUser);
                         }
                     });
                 }
