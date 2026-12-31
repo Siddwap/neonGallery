@@ -8,7 +8,11 @@ export const HOME_CONFIG = Object.freeze({
     PER_PAGE: 100,
     LOCAL_PER_PAGE: 10,
     BOT_BASE: "https://t.me/neon_player_bot/app?startapp=",
-    MAX_PAGE_BUTTONS: 5
+    MAX_PAGE_BUTTONS: 5,
+    AD_CONFIG: {
+        ENABLED: true,
+        SDK_FUNCTION: "show_12609529"   // Monetag Rewarded Interstitial zone 12609529
+    }
 });
 
 export const REELS_CONFIG = Object.freeze({
