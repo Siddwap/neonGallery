@@ -60,6 +60,7 @@ export class VideoPlayer {
         this.lastTap = null;
         this.tapTimer = null;
         this.skipFlashTimer = null;
+        this.fauxFs = false;
 
         this.render();
         this.bindDom();
@@ -264,6 +265,15 @@ export class VideoPlayer {
 
         document.addEventListener('fullscreenchange', () => this.updateFullscreenUI());
         document.addEventListener('webkitfullscreenchange', () => this.updateFullscreenUI());
+
+        // Telegram fullscreen mode: sync UI when Telegram exits full screen on its own.
+        const tg = this.tgWebApp();
+        if (tg && typeof tg.onEvent === 'function') {
+            tg.onEvent('fullscreenChanged', () => {
+                this.updateFullscreenUI();
+                if (!tg.isFullscreen && this.fauxFs) this.exitFauxFullscreen(false);
+            });
+        }
     }
 
     bindProgress() {
@@ -539,6 +549,14 @@ export class VideoPlayer {
         this.skipFlashTimer = null;
         this.dom.skipFlashLeft.classList.remove('show');
         this.dom.skipFlashRight.classList.remove('show');
+        this.exitFauxFullscreen(true);
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsEl) {
+            try {
+                if (document.exitFullscreen) document.exitFullscreen();
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            } catch (error) { /* ignore */ }
+        }
     }
 
     isPlaying() {
@@ -942,9 +960,35 @@ export class VideoPlayer {
         }
     }
 
+    tgWebApp() {
+        const tg = window.Telegram && window.Telegram.WebApp;
+        if (!tg || !tg.platform || tg.platform === 'unknown') return null;
+        return tg;
+    }
+
+    isFullscreen() {
+        return this.fauxFs || !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
     toggleFullscreen() {
         const root = this.root;
+        const tg = this.tgWebApp();
         const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+
+        // Telegram WebView blocks the browser fullscreen API on mobile.
+        // Inside Telegram, use Telegram fullscreen (Bot API 8.0+) plus an in-app fullscreen layout.
+        if (tg) {
+            if (this.fauxFs) {
+                this.exitFauxFullscreen(true);
+            } else {
+                this.enterFauxFullscreen();
+                if (typeof tg.requestFullscreen === 'function' && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast('8.0') && !tg.isFullscreen) {
+                    try { tg.requestFullscreen(); } catch (error) { /* ignore */ }
+                }
+            }
+            return;
+        }
+
         if (fsEl) {
             try {
                 if (document.exitFullscreen) document.exitFullscreen();
@@ -952,21 +996,53 @@ export class VideoPlayer {
             } catch (error) { /* ignore */ }
             return;
         }
+        if (this.fauxFs) {
+            this.exitFauxFullscreen(false);
+            return;
+        }
         try {
             if (root.requestFullscreen) {
-                root.requestFullscreen().catch(() => {});
+                const result = root.requestFullscreen();
+                if (result && typeof result.catch === 'function') {
+                    result.catch(() => {
+                        if (!this.isFullscreen()) this.enterFauxFullscreen();
+                    });
+                }
             } else if (root.webkitRequestFullscreen) {
                 root.webkitRequestFullscreen();
             } else if (this.video.webkitEnterFullscreen) {
                 this.video.webkitEnterFullscreen();
+            } else {
+                this.enterFauxFullscreen();
             }
         } catch (error) {
-            // Fullscreen is not available.
+            this.enterFauxFullscreen();
+        }
+    }
+
+    enterFauxFullscreen() {
+        if (this.fauxFs) return;
+        this.fauxFs = true;
+        this.root.classList.add('vp-faux-fs');
+        this.showControls();
+        this.updateFullscreenUI();
+    }
+
+    exitFauxFullscreen(exitTelegram) {
+        if (!this.fauxFs) return;
+        this.fauxFs = false;
+        this.root.classList.remove('vp-faux-fs');
+        this.updateFullscreenUI();
+        if (exitTelegram) {
+            const tg = this.tgWebApp();
+            if (tg && tg.isFullscreen && typeof tg.exitFullscreen === 'function') {
+                try { tg.exitFullscreen(); } catch (error) { /* ignore */ }
+            }
         }
     }
 
     updateFullscreenUI() {
-        const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        const isFs = this.isFullscreen();
         this.dom.fsBtn.innerHTML = isFs ? ICONS.exitFullscreen : ICONS.fullscreen;
         this.dom.fsBtn.setAttribute('aria-label', isFs ? 'Exit fullscreen' : 'Fullscreen');
     }
