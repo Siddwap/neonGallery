@@ -16,8 +16,22 @@
     <button class="back-btn" id="backBtn">←</button>
 
     <div class="initial-loader" id="initialLoader">
-        <div class="spinner"></div>
-        <span>Loading reels...</span>
+        <div class="reel-skeleton">
+            <div class="sk-actions">
+                <div class="sk-circle"></div>
+                <div class="sk-circle"></div>
+                <div class="sk-circle"></div>
+                <div class="sk-circle"></div>
+            </div>
+            <div class="sk-info">
+                <div class="sk-avatar"></div>
+                <div class="sk-lines">
+                    <div class="sk-line sk-line-lg"></div>
+                    <div class="sk-line sk-line-sm"></div>
+                </div>
+            </div>
+            <div class="sk-timeline"></div>
+        </div>
     </div>
 
     <div class="tap-to-play" id="tapToPlay">
@@ -26,7 +40,7 @@
     </div>
 
     <div class="reels-container" id="reelsContainer"></div>
-    <div class="load-more-indicator" id="loadMoreIndicator">⏳ Loading more reels...</div>
+    <div class="load-more-indicator" id="loadMoreIndicator">Loading more reels...</div>
 
     <div class="empty-state" id="emptyState">
         <div class="icon">🎬</div>
