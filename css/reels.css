@@ -190,7 +190,7 @@
 
         .back-btn { position: fixed; top: 16px; left: 16px; z-index: 200; width: 40px; height: 40px; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(0, 255, 255, 0.35); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #00ffff; font-size: 1.2rem; cursor: pointer; backdrop-filter: blur(10px); transition: all 0.2s; }
 
-        .empty-state { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000; color: #fff; gap: 16px; z-index: 300; }
+        .empty-state { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000; color: #fff; gap: 16px; z-index: 520; }
         .empty-state.show { display: flex; }
         .empty-state .icon { font-size: 4rem; opacity: 0.5; }
         .empty-state p { color: #8ea8c4; font-size: 1rem; }
@@ -394,3 +394,36 @@
         }
         .comments-post:disabled { opacity: 0.35; cursor: default; }
         .comments-post:not(:disabled):active { transform: scale(0.94); }
+
+        /* ─── NETWORK ERROR STATES ─── */
+        .network-error {
+            position: fixed; inset: 0; z-index: 520;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            background: #000; color: #fff; gap: 12px; padding: 24px; text-align: center;
+        }
+        .network-error.show { display: flex; }
+        .network-error .icon { font-size: 3.6rem; opacity: 0.85; }
+        .network-error h3 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.3px; }
+        .network-error p { color: #8ea8c4; font-size: 0.9rem; line-height: 1.4; }
+        .network-error .empty-retry { margin-top: 8px; }
+
+        .network-banner {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            display: none; align-items: center; gap: 10px;
+            padding: 7px 8px 7px 16px;
+            background: rgba(18, 18, 20, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 999px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            color: #fff; font-size: 0.8rem; font-weight: 600;
+            z-index: 520; white-space: nowrap;
+        }
+        .network-banner.show { display: flex; }
+        .network-banner button {
+            background: #0095f6; border: none; color: #fff;
+            font-family: inherit; font-size: 0.76rem; font-weight: 700;
+            padding: 6px 14px; border-radius: 999px; cursor: pointer;
+            transition: transform 0.15s, opacity 0.2s;
+        }
+        .network-banner button:active { transform: scale(0.94); }
