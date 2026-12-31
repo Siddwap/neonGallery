@@ -39,7 +39,7 @@ export function isInWatchlist(video) {
 // Returns true when the video was added.
 export function toggleWatchlist(video) {
     const list = getWatchlist();
-    const index = list.findIndex((v) => (v.id === video.id) || (v.link === link));
+    const index = list.findIndex((v) => (v.id === video.id) || (v.link === video.link));
     if (index > -1) {
         list.splice(index, 1);
         writeList(WATCHLIST_KEY, list);
