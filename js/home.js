@@ -1,5 +1,7 @@
 import { HOME_CONFIG } from './config.js';
-import { escapeHtml, getPlayerUrl, copyToClipboard, shareLink } from './utils.js';
+import { escapeHtml, copyToClipboard, shareLink } from './utils.js';
+import { buildCardHtml } from './cards.js';
+import { WatchPage } from './watch.js';
 import {
     getWatchlist,
     getHistory,
@@ -49,6 +51,7 @@ let currentVideosData = [];
 let homeScrollPosition = 0;
 
 let homeCache = { page: 0, totalPages: 1, totalVideos: 0, data: null };
+let homeApiTotalPages = 1;
 
 let renderGeneration = 0;
 let missingThumbTimer = null;
@@ -158,48 +161,6 @@ videoContainer.addEventListener('error', (event) => {
 }, true);
 
 // ─── RENDER ───
-function buildCardHtml(video, index, watchlist) {
-    const rawTitle = video.title || 'Untitled video';
-    const title = escapeHtml(rawTitle);
-    const thumbnail = video.thumbnail || '';
-    const link = video.link || video.url;
-    const playerUrl = getPlayerUrl(link);
-    const size = escapeHtml(video.size || 'Unknown');
-    const hasThumb = thumbnail !== '';
-
-    const isSaved = watchlist.some((v) => (v.id === video.id) || (v.link === link));
-    const bClass = isSaved ? 'saved' : '';
-    const bIcon = isSaved ? '🔖' : '🤍';
-
-    const imgHtml = hasThumb
-        ? `<img id="img-${index}" data-index="${index}" data-source="remote" src="${escapeHtml(thumbnail)}" alt="thumb" loading="lazy">`
-        : `<img id="img-${index}" data-index="${index}" data-source="remote" alt="thumb" loading="lazy" style="display:none;">`;
-
-    const svgCopy = `<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
-    const svgShare = `<svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>`;
-
-    return `
-        <div class="card">
-            <div class="thumb-wrapper">
-                <div class="fallback-thumb" id="fb-${index}" style="${hasThumb ? 'display:none;' : 'display:flex;'}">
-                    ${fallbackSpinnerHtml}
-                </div>
-                ${imgHtml}
-                <button class="bookmark-btn ${bClass}" data-index="${index}">${bIcon}</button>
-            </div>
-            <div class="title-row">
-                <div class="title">${title}</div>
-                <div class="size-badge">📦 ${size}</div>
-            </div>
-            <div class="action-row">
-                <a href="${escapeHtml(playerUrl)}" target="_blank" class="play-btn" data-index="${index}">▶ PLAY</a>
-                <button class="icon-btn copy-btn" data-index="${index}">${svgCopy}</button>
-                <button class="icon-btn share-btn" data-index="${index}">${svgShare}</button>
-            </div>
-        </div>
-    `;
-}
-
 function renderVideos(videos) {
     currentVideosData = videos;
     cancelThumbWork();
@@ -234,34 +195,135 @@ function renderVideos(videos) {
     }
 }
 
-// ─── CARD ACTIONS ───
-videoContainer.addEventListener('click', (event) => {
-    const btn = event.target.closest('button') || event.target.closest('a.play-btn');
-    if (!btn) return;
-    const index = btn.getAttribute('data-index');
-    const video = currentVideosData[index];
+// ─── WATCH PAGE ───
+const watchPage = new WatchPage({
+    onClose: () => {
+        refreshHomeBookmarks();
+        toggleTGButton(isSearchMode || isWatchlistMode || isHistoryMode);
+    },
+    onWatchlistChange: () => refreshHomeBookmarks()
+});
+
+function refreshHomeBookmarks() {
+    const watchlist = getWatchlist();
+    videoContainer.querySelectorAll('.bookmark-btn').forEach((btn) => {
+        const index = Number(btn.getAttribute('data-index'));
+        const video = currentVideosData[index];
+        if (!video) return;
+        const link = video.link || video.url;
+        const isSaved = watchlist.some((v) =>
+            (v.id === video.id) || (v.link === link) || (v.url === link)
+        );
+        btn.classList.toggle('saved', isSaved);
+        btn.textContent = isSaved ? '🔖' : '🤍';
+    });
+}
+
+async function fetchVideosRaw(page) {
+    const res = await fetch(`${API_BASE}${page}&per_page=${PER_PAGE}`);
+    const json = await res.json();
+    if (!json || !json.data) throw new Error('Invalid format');
+    return json;
+}
+
+function createWatchFeed() {
+    if (isSearchMode) {
+        const query = currentSearchQuery;
+        let nextPage = currentPage + 1;
+        let maxPages = totalPages;
+        return {
+            initial: currentVideosData,
+            loadMore: async () => {
+                if (nextPage > maxPages) return [];
+                const res = await fetch(`${SEARCH_API}${encodeURIComponent(query)}&page=${nextPage}&limit=${PER_PAGE}`);
+                const json = await res.json();
+                if (!json.ok) throw new Error('Search failed');
+                maxPages = json.lastPage || maxPages;
+                nextPage++;
+                return json.results || [];
+            }
+        };
+    }
+
+    if (isWatchlistMode || isHistoryMode) {
+        const initial = isWatchlistMode ? getWatchlist() : getHistory();
+        let nextPage = 1;
+        let maxPages = homeApiTotalPages;
+        return {
+            initial,
+            loadMore: async () => {
+                if (nextPage > maxPages) return [];
+                const json = await fetchVideosRaw(nextPage);
+                maxPages = json.last_page || maxPages;
+                nextPage++;
+                return json.data || [];
+            }
+        };
+    }
+
+    let nextPage = currentPage + 1;
+    let maxPages = totalPages;
+    return {
+        initial: currentVideosData,
+        loadMore: async () => {
+            if (nextPage > maxPages) return [];
+            const json = await fetchVideosRaw(nextPage);
+            maxPages = json.last_page || maxPages;
+            nextPage++;
+            return json.data || [];
+        }
+    };
+}
+
+function openWatch(video) {
     if (!video) return;
     const link = video.link || video.url;
-    const playerUrl = getPlayerUrl(link);
+    if (!link) return;
+    addToHistory(video);
+    const feed = createWatchFeed();
+    watchPage.open({
+        video,
+        initialVideos: feed.initial,
+        loadMore: feed.loadMore
+    });
+}
 
-    if (btn.classList.contains('bookmark-btn')) {
-        const isAdded = toggleWatchlist({
-            id: video.id,
-            title: video.title,
-            thumbnail: video.thumbnail,
-            size: video.size,
-            link: link
-        });
-        btn.classList.toggle('saved', isAdded);
-        btn.textContent = isAdded ? '🔖' : '🤍';
-    } else if (btn.classList.contains('copy-btn')) {
-        copyToClipboard(playerUrl);
-        btn.style.color = '#a3ff12';
-        setTimeout(() => { btn.style.color = ''; }, 500);
-    } else if (btn.classList.contains('share-btn')) {
-        shareLink(video.title, playerUrl);
-    } else if (btn.classList.contains('play-btn')) {
-        addToHistory(video);
+// ─── CARD ACTIONS ───
+videoContainer.addEventListener('click', (event) => {
+    const btn = event.target.closest('button');
+    if (btn) {
+        const index = Number(btn.getAttribute('data-index'));
+        const video = currentVideosData[index];
+        if (!video) return;
+        const link = video.link || video.url;
+
+        if (btn.classList.contains('bookmark-btn')) {
+            const isAdded = toggleWatchlist({
+                id: video.id,
+                title: video.title,
+                thumbnail: video.thumbnail,
+                size: video.size,
+                link: link
+            });
+            btn.classList.toggle('saved', isAdded);
+            btn.textContent = isAdded ? '🔖' : '🤍';
+        } else if (btn.classList.contains('copy-btn')) {
+            copyToClipboard(link);
+            btn.style.color = '#a3ff12';
+            setTimeout(() => { btn.style.color = ''; }, 500);
+        } else if (btn.classList.contains('share-btn')) {
+            shareLink(video.title, link);
+        } else if (btn.classList.contains('play-btn')) {
+            openWatch(video);
+        }
+        return;
+    }
+
+    const thumb = event.target.closest('.thumb-wrapper');
+    if (thumb) {
+        const index = Number(thumb.getAttribute('data-play-index'));
+        const video = currentVideosData[index];
+        if (video) openWatch(video);
     }
 });
 
@@ -337,6 +399,7 @@ async function fetchPage(page, forceRefresh = false) {
         currentPageInfoEl.textContent = page;
         lastPageInfoEl.textContent = totalPages.toLocaleString();
         homeCache = { page: page, totalPages: totalPages, totalVideos: totalVidStr, data: json.data };
+        homeApiTotalPages = totalPages;
         renderVideos(json.data);
         buildPageButtons();
     } catch (error) {
