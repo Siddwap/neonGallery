@@ -268,3 +268,129 @@
             position: absolute; left: 16px; right: 16px; bottom: 98px;
             height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.12);
         }
+
+        /* ─── INSTAGRAM-STYLE COMMENTS SHEET ─── */
+        .comments-backdrop {
+            position: fixed; inset: 0; z-index: 400;
+            display: flex; align-items: flex-end; justify-content: center;
+            background: rgba(0, 0, 0, 0.6);
+            -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.28s ease;
+        }
+        .comments-backdrop.show { opacity: 1; pointer-events: auto; }
+
+        .comments-sheet {
+            width: 100%; max-width: 480px;
+            height: min(76vh, 620px);
+            height: min(76dvh, 620px);
+            background: #121214;
+            border-radius: 22px 22px 0 0;
+            display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+            transform: translateY(100%);
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .comments-backdrop.show .comments-sheet { transform: translateY(0); }
+
+        .comments-handle {
+            width: 38px; height: 4px; border-radius: 2px;
+            background: rgba(255, 255, 255, 0.22);
+            margin: 8px auto 2px; flex-shrink: 0;
+        }
+
+        .comments-header {
+            position: relative; flex-shrink: 0;
+            height: 44px; display: flex; align-items: center; justify-content: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        }
+        .comments-title { font-size: 0.92rem; font-weight: 700; letter-spacing: 0.2px; color: #fff; }
+        .comments-count { color: #8e8e93; font-weight: 500; font-size: 0.85rem; margin-left: 4px; }
+        .comments-close {
+            position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            width: 34px; height: 34px; border-radius: 50%;
+            background: transparent; border: none; color: #fff; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.2s;
+        }
+        .comments-close:active { background: rgba(255, 255, 255, 0.1); }
+
+        .comments-list {
+            flex: 1; overflow-y: auto; overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            padding: 14px 16px 10px;
+            display: flex; flex-direction: column; gap: 16px;
+            scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+        }
+        .comments-list::-webkit-scrollbar { width: 4px; }
+        .comments-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 2px; }
+
+        .comment-item { display: flex; align-items: flex-start; gap: 11px; }
+        .comments-avatar {
+            width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.82rem; font-weight: 700; color: #fff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+        .comments-me-avatar {
+            background: linear-gradient(135deg, #2b2b30, #3a3a42);
+            font-size: 0.95rem; border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .comment-body { flex: 1; min-width: 0; }
+        .comment-top { display: flex; align-items: center; gap: 5px; line-height: 1.2; }
+        .comment-user { font-size: 0.8rem; font-weight: 700; color: #fff; }
+        .comment-verified {
+            width: 13px; height: 13px; border-radius: 50%;
+            background: #0095f6; color: #fff; font-size: 8px; font-weight: 700;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .comment-time { font-size: 0.72rem; color: #8e8e93; margin-left: 2px; }
+        .comment-text {
+            margin-top: 3px; font-size: 0.86rem; line-height: 1.38;
+            color: #f1f1f3; overflow-wrap: anywhere;
+        }
+        .comment-actions { margin-top: 5px; display: flex; gap: 14px; }
+        .comment-reply { font-size: 0.74rem; font-weight: 600; color: #8e8e93; cursor: pointer; }
+        .comment-reply:active { color: #fff; }
+
+        .comment-like { display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 2px; min-width: 26px; }
+        .comment-heart {
+            background: none; border: none; padding: 4px; cursor: pointer;
+            color: #8e8e93; display: flex; align-items: center; justify-content: center;
+        }
+        .comment-heart.liked { color: #ff3040; }
+        .comment-heart.bump svg { animation: commentHeartBeat 0.35s ease; }
+        @keyframes commentHeartBeat {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.35); }
+            100% { transform: scale(1); }
+        }
+        .comment-likes { font-size: 0.68rem; color: #8e8e93; line-height: 1; min-height: 0.68rem; }
+
+        .comments-footer {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 14px; flex-shrink: 0;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            background: #121214;
+        }
+        .comments-input-wrap {
+            flex: 1; min-width: 0;
+            background: #232327; border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 22px; padding: 0 14px;
+            transition: border-color 0.2s;
+        }
+        .comments-input-wrap:focus-within { border-color: rgba(255, 255, 255, 0.24); }
+        .comments-input {
+            width: 100%; height: 40px; background: transparent; border: none; outline: none;
+            color: #fff; font-size: 0.86rem; font-family: inherit;
+        }
+        .comments-input::placeholder { color: #7c7c82; }
+        .comments-post {
+            background: none; border: none; color: #0095f6;
+            font-weight: 700; font-size: 0.85rem; font-family: inherit;
+            cursor: pointer; padding: 8px 4px; flex-shrink: 0;
+            transition: opacity 0.2s, transform 0.15s;
+        }
+        .comments-post:disabled { opacity: 0.35; cursor: default; }
+        .comments-post:not(:disabled):active { transform: scale(0.94); }
