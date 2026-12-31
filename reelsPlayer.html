@@ -7,7 +7,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- ═══════════════════════════════════════════ -->
-    <!-- MONETAG AD SDK                              -->
+    <!-- MONETAG SDK (In-App Interstitial)           -->
     <!-- ═══════════════════════════════════════════ -->
     <script src='//libtl.com/sdk.js' data-zone='12609529' data-sdk='show_12609529'></script>
 
@@ -206,31 +206,11 @@
         .empty-state.show { display: flex; }
         .empty-state .icon { font-size: 4rem; opacity: 0.5; }
         .empty-state p { color: #8ea8c4; font-size: 1rem; }
-
-        /* Ad indicator (optional visual feedback) */
-        .ad-indicator {
-            position: fixed;
-            top: 70px;
-            right: 16px;
-            background: rgba(0, 0, 0, 0.75);
-            color: #ffd700;
-            font-size: 0.7rem;
-            padding: 4px 10px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 215, 0, 0.4);
-            z-index: 100;
-            display: none;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            backdrop-filter: blur(10px);
-        }
-        .ad-indicator.show { display: block; }
     </style>
 </head>
 <body>
 
     <button class="back-btn" id="backBtn">←</button>
-    <div class="ad-indicator" id="adIndicator">Ad Loading...</div>
 
     <div class="tap-to-play" id="tapToPlay">
         <div class="tap-play-btn">▶</div>
@@ -246,7 +226,6 @@
 
     <script>
         (function() {
-            // ─── TELEGRAM INIT ───
             const tg = window.Telegram?.WebApp;
             if (tg) {
                 tg.ready();
@@ -257,23 +236,52 @@
                 }
             }
 
-            // ─── CONFIG ───
-            const API_BASE = "https://desireels.kahanicoactail.workers.dev/api/feed/archive?mode=explore";
-            const LIMIT = 30;
-            const MAX_RANDOM_PAGE = 20;
-
             // ═══════════════════════════════════════════
-            // 📺 MONETAG AD CONFIG
+            // MONETAG IN-APP INTERSTITIAL SETUP
             // ═══════════════════════════════════════════
             const AD_CONFIG = {
-                AD_FREQUENCY: 3,            // Har 3 video ke baad ad
-                FIRST_VISIT_FREE_VIDEOS: 3, // Pehli baar 3 videos free
-                ENABLED: true,              // Ad enable/disable toggle
+                ENABLED: true,
+                // Monetag In-App settings (EK BAAR initialize hoga)
+                IN_APP_SETTINGS: {
+                    frequency: 3,      // 6 min mein max 3 ads
+                    capping: 0.1,      // 6 minutes window
+                    interval: 30,      // 30 sec between ads
+                    timeout: 10,       // 10 sec delay before first ad
+                    everyPage: false   // session continue
+                }
             };
 
-            // ═══════════════════════════════════════════
-            // STATE
-            // ═══════════════════════════════════════════
+            // Initialize In-App Interstitial (sirf EK BAAR)
+            let adInitialized = false;
+            function initMonetagInApp() {
+                if (!AD_CONFIG.ENABLED || adInitialized) return;
+
+                const showFn = window['show_12609529'];
+                if (typeof showFn !== 'function') {
+                    console.warn('⚠️ Monetag SDK not loaded');
+                    return;
+                }
+
+                try {
+                    showFn({
+                        type: 'inApp',
+                        inAppSettings: AD_CONFIG.IN_APP_SETTINGS
+                    }).then(() => {
+                        adInitialized = true;
+                        console.log('✅ Monetag In-App initialized:', AD_CONFIG.IN_APP_SETTINGS);
+                    }).catch(e => {
+                        console.warn('⚠️ Monetag In-App init failed:', e);
+                    });
+                } catch (e) {
+                    console.warn('⚠️ Monetag In-App error:', e);
+                }
+            }
+
+            // ─── STATE ───
+            const API_BASE = "https://desireels.kahanicoactail.workers.dev/api/feed/archive?mode=explore";
+            const LIMIT = 30;
+            const MAX_RANDOM_PAGE = 50;
+
             let offset = 0;
             let hasMore = true;
             let isLoading = false;
@@ -284,141 +292,22 @@
             let isMutedByUser = false;
             const usedOffsets = new Set();
 
-            // Ad tracking state
-            let videosWatchedCount = 0;       // Kitne videos user ne dekhe
-            let isFirstVisit = true;           // Pehli visit par free videos
-            let adCurrentlyPlaying = false;    // Ad chal raha hai?
-            let lastAdTime = 0;                // Last ad ka timestamp (30s interval check)
-
             // ─── ELEMENTS ───
             const reelsContainer = document.getElementById('reelsContainer');
             const loadMoreIndicator = document.getElementById('loadMoreIndicator');
             const emptyState = document.getElementById('emptyState');
             const backBtn = document.getElementById('backBtn');
             const tapToPlay = document.getElementById('tapToPlay');
-            const adIndicator = document.getElementById('adIndicator');
 
             backBtn.addEventListener('click', () => window.location.href = 'index.html');
 
-            // ═══════════════════════════════════════════
-            // 📺 MONETAG AD SHOW LOGIC
-            // ═══════════════════════════════════════════
-            async function showReelsAd() {
-                if (!AD_CONFIG.ENABLED || adCurrentlyPlaying) return false;
-
-                // Check Monetag SDK loaded?
-                const showFn = window['show_12609529'];
-                if (typeof showFn !== 'function') {
-                    console.warn('⚠️ Monetag SDK not loaded');
-                    return false;
-                }
-
-                // 30 sec interval check (capping)
-                const now = Date.now();
-                if (lastAdTime > 0 && (now - lastAdTime) < 30000) {
-                    console.log('⏳ Ad interval not passed (30s)');
-                    return false;
-                }
-
-                adCurrentlyPlaying = true;
-                adIndicator.classList.add('show');
-                adIndicator.textContent = 'Ad Loading...';
-
-                // Pause current video during ad
-                const currentVideo = getCurrentVideo();
-                if (currentVideo) currentVideo.pause();
-
-                try {
-                    // Try In-App Interstitial first
-                    console.log('🎬 Showing In-App Interstitial ad...');
-                    await showFn({
-                        type: 'inApp',
-                        inAppSettings: {
-                            frequency: 1,     // Ek baar
-                            capping: 0.1,     // 6 min capping
-                            interval: 30,     // 30s interval
-                            timeout: 0,       // Turant
-                            everyPage: false
-                        }
-                    });
-
-                    console.log('✅ In-App ad shown');
-                    lastAdTime = Date.now();
-                    return true;
-
-                } catch (e) {
-                    console.warn('⚠️ In-App ad failed, trying Rewarded Popup:', e);
-                    // Fallback: Rewarded Popup
-                    try {
-                        await showFn('pop');
-                        console.log('✅ Rewarded Popup ad shown');
-                        lastAdTime = Date.now();
-                        return true;
-                    } catch (e2) {
-                        console.warn('⚠️ Rewarded Popup also failed:', e2);
-                        return false;
-                    }
-                } finally {
-                    adCurrentlyPlaying = false;
-                    adIndicator.classList.remove('show');
-
-                    // Resume current video after ad
-                    const cv = getCurrentVideo();
-                    if (cv && audioUnlocked) {
-                        safePlay(cv, cv.parentElement, !isMutedByUser);
-                    }
-                }
-            }
-
-            // Current visible video find karo
-            function getCurrentVideo() {
-                const items = document.querySelectorAll('.reel-item');
-                for (const item of items) {
-                    const rect = item.getBoundingClientRect();
-                    if (rect.top >= -50 && rect.top < window.innerHeight / 2) {
-                        return item.querySelector('.reel-video');
-                    }
-                }
-                return null;
-            }
-
-            // ═══════════════════════════════════════════
-            // 🎯 AD TRIGGER ON VIDEO SWITCH
-            // ═══════════════════════════════════════════
-            function onVideoSwitch() {
-                if (!AD_CONFIG.ENABLED) return;
-
-                videosWatchedCount++;
-                console.log(`📊 Video count: ${videosWatchedCount} (${isFirstVisit ? 'first visit' : 'regular'})`);
-
-                // Pehli visit: free videos
-                if (isFirstVisit && videosWatchedCount <= AD_CONFIG.FIRST_VISIT_FREE_VIDEOS) {
-                    return;
-                }
-
-                // First visit khatam
-                if (isFirstVisit && videosWatchedCount > AD_CONFIG.FIRST_VISIT_FREE_VIDEOS) {
-                    isFirstVisit = false;
-                }
-
-                // Har N video ke baad ad
-                if (videosWatchedCount >= AD_CONFIG.AD_FREQUENCY) {
-                    videosWatchedCount = 0;
-                    showReelsAd();
-                }
-            }
-
-            // ═══════════════════════════════════════════
-            // 🎲 RANDOM OFFSET
-            // ═══════════════════════════════════════════
+            // ─── RANDOM OFFSET ───
             function generateRandomOffset() {
                 let attempts = 0;
                 const maxAttempts = 20;
-
                 while (attempts < maxAttempts) {
                     const randomPage = Math.floor(Math.random() * (MAX_RANDOM_PAGE + 1));
                     const newOffset = (randomPage * LIMIT) + LIMIT;
-
                     if (!usedOffsets.has(newOffset)) {
                         usedOffsets.add(newOffset);
                         console.log(`🎲 Random page: ${randomPage} → Offset: ${newOffset}`);
@@ -426,10 +315,8 @@
                     }
                     attempts++;
                 }
-
                 const fallbackOffset = offset + LIMIT;
                 usedOffsets.add(fallbackOffset);
-                console.log(`📌 Fallback offset: ${fallbackOffset}`);
                 return fallbackOffset;
             }
 
@@ -454,17 +341,9 @@
                 return `${m}:${String(s).padStart(2, '0')}`;
             }
 
-            // ═══════════════════════════════════════════
-            // SAFE PLAY FUNCTION
-            // ═══════════════════════════════════════════
+            // ─── SAFE PLAY ───
             async function safePlay(video, item, tryUnmuted = true, retryCount = 0) {
                 if (!video) return false;
-
-                // Ad chal raha hai? Toh play mat karo
-                if (adCurrentlyPlaying) {
-                    console.log('⏸ Ad playing, skipping play');
-                    return false;
-                }
 
                 if (video.readyState < 2) {
                     item.classList.add('loading');
@@ -477,13 +356,9 @@
                             setTimeout(() => { video.removeEventListener('canplay', onCanPlay); reject(new Error('timeout')); }, 5000);
                         });
                     } catch (e) {
-                        console.warn('Video not ready:', e.message);
                         item.classList.remove('loading');
-                        if (retryCount < 2) {
-                            setTimeout(() => safePlay(video, item, tryUnmuted, retryCount + 1), 500);
-                        } else {
-                            showTapPlayOverlay(item);
-                        }
+                        if (retryCount < 2) setTimeout(() => safePlay(video, item, tryUnmuted, retryCount + 1), 500);
+                        else showTapPlayOverlay(item);
                         return false;
                     }
                 }
@@ -498,14 +373,10 @@
                         const mi = item.querySelector('.mute-icon');
                         if (mi) mi.textContent = '🔇';
                     }
-
                     await video.play();
                     item.classList.remove('loading');
                     return true;
-
                 } catch (err) {
-                    console.warn('Play failed:', err.name);
-
                     if (tryUnmuted && err.name === 'NotAllowedError') {
                         video.muted = true;
                         const mi = item.querySelector('.mute-icon');
@@ -514,17 +385,11 @@
                             await video.play();
                             item.classList.remove('loading');
                             return true;
-                        } catch (err2) {
-                            console.warn('Muted play also failed:', err2.name);
-                        }
+                        } catch (err2) {}
                     }
-
                     item.classList.remove('loading');
-                    if (retryCount < 2) {
-                        setTimeout(() => safePlay(video, item, false, retryCount + 1), 500);
-                    } else {
-                        showTapPlayOverlay(item);
-                    }
+                    if (retryCount < 2) setTimeout(() => safePlay(video, item, false, retryCount + 1), 500);
+                    else showTapPlayOverlay(item);
                     return false;
                 }
             }
@@ -534,10 +399,7 @@
                 if (!overlay) {
                     overlay = document.createElement('div');
                     overlay.className = 'tap-play-overlay';
-                    overlay.innerHTML = `
-                        <div class="play-circle">▶</div>
-                        <div class="tap-text">Tap to Play</div>
-                    `;
+                    overlay.innerHTML = `<div class="play-circle">▶</div><div class="tap-text">Tap to Play</div>`;
                     const video = item.querySelector('.reel-video');
                     video.addEventListener('click', () => {
                         overlay.classList.remove('show');
@@ -554,6 +416,9 @@
                 isMutedByUser = false;
                 tapToPlay.classList.add('hide');
 
+                // Init Monetag In-App after user gesture
+                initMonetagInApp();
+
                 const items = document.querySelectorAll('.reel-item');
                 items.forEach(item => {
                     const rect = item.getBoundingClientRect();
@@ -567,9 +432,7 @@
             tapToPlay.addEventListener('click', unlockAndPlay);
             tapToPlay.addEventListener('touchstart', unlockAndPlay, { once: true });
 
-            // ═══════════════════════════════════════════
-            // FETCH REELS
-            // ═══════════════════════════════════════════
+            // ─── FETCH ───
             async function fetchReels(useRandomOffset = true) {
                 if (isLoading || !hasMore) return;
                 isLoading = true;
@@ -598,13 +461,9 @@
                     });
 
                     offset = requestOffset + newReels.length;
-
-                    if (data.has_more === false || newReels.length < LIMIT) {
-                        hasMore = false;
-                    }
+                    if (data.has_more === false || newReels.length < LIMIT) hasMore = false;
 
                     setupObserver();
-
                 } catch (e) {
                     console.error('Fetch reels failed:', e);
                     if (loadedReels.length === 0) emptyState.classList.add('show');
@@ -628,18 +487,9 @@
                 const duration = reel.duration || 0;
 
                 item.innerHTML = `
-                    <video class="reel-video" 
-                           src="${videoUrl}"
-                           poster="${posterUrl}"
-                           playsinline
-                           webkit-playsinline
-                           preload="metadata"
-                           loop
-                           muted></video>
-                    
+                    <video class="reel-video" src="${videoUrl}" poster="${posterUrl}" playsinline webkit-playsinline preload="metadata" loop muted></video>
                     <div class="video-loader"></div>
                     <div class="play-pause-indicator">▶</div>
-                    
                     <div class="reel-overlay">
                         <div class="reel-info">
                             <div class="reel-user">@DesiReels</div>
@@ -649,7 +499,6 @@
                                 <span>❤️ ${formatNumber(displayLikes)}</span>
                             </div>
                         </div>
-                        
                         <div class="reel-actions">
                             <button class="action-btn like-btn ${isLiked ? 'liked' : ''}" data-id="${reel.id}">
                                 <div class="action-icon">${isLiked ? '❤️' : '🤍'}</div>
@@ -667,7 +516,6 @@
                                 <div class="action-icon mute-icon">🔇</div>
                             </button>
                         </div>
-
                         <div class="timeline-wrapper">
                             <div class="timeline-track">
                                 <div class="timeline-fill"></div>
@@ -705,16 +553,12 @@
                     if (overlay) overlay.classList.remove('show');
                 });
                 video.addEventListener('loadedmetadata', () => {
-                    if (video.duration && isFinite(video.duration)) {
-                        timeTotal.textContent = formatTime(video.duration);
-                    }
+                    if (video.duration && isFinite(video.duration)) timeTotal.textContent = formatTime(video.duration);
                     item.classList.remove('loading');
                 });
                 video.addEventListener('error', () => {
                     item.classList.remove('loading');
-                    if (video.poster) {
-                        item.style.background = `url(${video.poster}) center/contain no-repeat`;
-                    }
+                    if (video.poster) item.style.background = `url(${video.poster}) center/contain no-repeat`;
                 });
 
                 function updateTimeline() {
@@ -753,14 +597,12 @@
                 likeBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     if (isLikedNow) {
-                        isLikedNow = false;
-                        likedSet.delete(reel.id);
+                        isLikedNow = false; likedSet.delete(reel.id);
                         currentLikes = Math.max(0, currentLikes - 1);
                         likeBtn.classList.remove('liked');
                         likeBtn.querySelector('.action-icon').textContent = '🤍';
                     } else {
-                        isLikedNow = true;
-                        likedSet.add(reel.id);
+                        isLikedNow = true; likedSet.add(reel.id);
                         currentLikes = currentLikes + 1;
                         likeBtn.classList.add('liked');
                         likeBtn.querySelector('.action-icon').textContent = '❤️';
@@ -780,48 +622,27 @@
                 const shareBtn = item.querySelector('.share-btn');
                 shareBtn.addEventListener('click', async (e) => {
                     e.stopPropagation();
-                    const shareData = {
-                        title: reel.title || 'Desi Reels',
-                        text: 'Watch this amazing reel on Desi Reels!',
-                        url: "https://t.me/desihub699_bot"
-                    };
+                    const shareData = { title: reel.title || 'Desi Reels', text: 'Watch this amazing reel!', url: "https://t.me/desihub699_bot" };
                     if (navigator.share) {
-                        try { await navigator.share(shareData); }
-                        catch (err) { if (err.name !== 'AbortError') console.log('Share failed', err); }
+                        try { await navigator.share(shareData); } catch (err) {}
                     } else {
-                        try {
-                            await navigator.clipboard.writeText("https://t.me/desihub699_bot");
-                            alert("🔗 Link copied!");
-                        } catch (err) {
-                            window.open(`https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent('Watch this reel!')}`, '_blank');
-                        }
+                        try { await navigator.clipboard.writeText("https://t.me/desihub699_bot"); alert("🔗 Link copied!"); }
+                        catch (err) { window.open(`https://t.me/share/url?url=${encodeURIComponent(window.location.href)}`, '_blank'); }
                     }
                 });
 
                 muteBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     if (!audioUnlocked) audioUnlocked = true;
-
                     video.muted = !video.muted;
-                    const mi = item.querySelector('.mute-icon');
-                    if (mi) mi.textContent = video.muted ? '🔇' : '🔊';
-
-                    if (video.muted) {
-                        isMutedByUser = true;
-                    } else {
-                        isMutedByUser = false;
-                    }
+                    muteIcon.textContent = video.muted ? '🔇' : '🔊';
+                    isMutedByUser = video.muted;
                 });
 
                 video.addEventListener('click', () => {
                     if (!audioUnlocked) return;
-                    if (video.paused) {
-                        safePlay(video, item, !isMutedByUser);
-                        playPauseIndicator.textContent = '▶';
-                    } else {
-                        video.pause();
-                        playPauseIndicator.textContent = '⏸';
-                    }
+                    if (video.paused) { safePlay(video, item, !isMutedByUser); playPauseIndicator.textContent = '▶'; }
+                    else { video.pause(); playPauseIndicator.textContent = '⏸'; }
                     playPauseIndicator.classList.add('show');
                     setTimeout(() => playPauseIndicator.classList.remove('show'), 500);
                 });
@@ -840,13 +661,7 @@
                             document.querySelectorAll('.reel-video').forEach(v => {
                                 if (v !== video) { v.pause(); v.currentTime = 0; }
                             });
-
-                            // 🎯 Ad trigger on video switch
-                            onVideoSwitch();
-
-                            // Play video (if ad not running)
                             safePlay(video, item, !isMutedByUser);
-
                             const nextItem = document.querySelector(`.reel-item[data-index="${parseInt(item.dataset.index) + 1}"]`);
                             if (nextItem) {
                                 const nv = nextItem.querySelector('.reel-video');
@@ -866,9 +681,7 @@
                 const scrollHeight = reelsContainer.scrollHeight;
                 const clientHeight = reelsContainer.clientHeight;
                 const remaining = scrollHeight - scrollTop - clientHeight;
-                if (remaining < window.innerHeight * 3 && !isLoading && hasMore) {
-                    fetchReels(true);
-                }
+                if (remaining < window.innerHeight * 3 && !isLoading && hasMore) fetchReels(true);
             });
 
             fetchReels(true);
@@ -882,7 +695,7 @@
                         const rect = item.getBoundingClientRect();
                         if (rect.top >= -50 && rect.top < window.innerHeight / 2) {
                             const video = item.querySelector('.reel-video');
-                            if (video && !adCurrentlyPlaying) safePlay(video, item, !isMutedByUser);
+                            if (video) safePlay(video, item, !isMutedByUser);
                         }
                     });
                 }
@@ -896,11 +709,8 @@
                         const rect = item.getBoundingClientRect();
                         return rect.top >= -50 && rect.top < window.innerHeight / 2;
                     });
-                    if (e.key === 'ArrowDown' && currentIdx < items.length - 1) {
-                        items[currentIdx + 1].scrollIntoView({ behavior: 'smooth' });
-                    } else if (e.key === 'ArrowUp' && currentIdx > 0) {
-                        items[currentIdx - 1].scrollIntoView({ behavior: 'smooth' });
-                    }
+                    if (e.key === 'ArrowDown' && currentIdx < items.length - 1) items[currentIdx + 1].scrollIntoView({ behavior: 'smooth' });
+                    else if (e.key === 'ArrowUp' && currentIdx > 0) items[currentIdx - 1].scrollIntoView({ behavior: 'smooth' });
                 }
             });
         })();
