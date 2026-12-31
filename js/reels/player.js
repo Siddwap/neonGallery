@@ -23,6 +23,8 @@ export class ReelsPlayer {
         this.audioUnlocked = false;
         this.userMuted = getReelsMuted();
         this.isVisible = !document.hidden;
+        this.adShowing = false;
+        this.adCheckTimer = null;
 
         this.scrollIdleTimer = null;
         this.resizeTimer = null;
@@ -58,6 +60,40 @@ export class ReelsPlayer {
         window.addEventListener('orientationchange', () => this.onResize());
         document.addEventListener('visibilitychange', () => this.onVisibility());
         document.addEventListener('keydown', (event) => this.onKeyDown(event));
+
+        this.checkAdOverlay = this.checkAdOverlay.bind(this);
+        this.adCheckTimer = setInterval(this.checkAdOverlay, 200);
+    }
+
+    // ─── AD OVERLAY ───
+    // Monetag In-App ads cover the page with a full-screen iframe.
+    // Pause the reel while that iframe is on screen, and resume when it closes.
+    getVisibleAdFrame() {
+        const frames = document.querySelectorAll('iframe');
+        if (!frames.length) return null;
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        for (const frame of frames) {
+            const rect = frame.getBoundingClientRect();
+            if (rect.width < width * 0.5 || rect.height < height * 0.5) continue;
+            if (rect.bottom <= 0 || rect.right <= 0 || rect.top >= height || rect.left >= width) continue;
+            const style = window.getComputedStyle(frame);
+            if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) continue;
+            if (document.elementFromPoint(width / 2, height / 2) === frame) return frame;
+        }
+        return null;
+    }
+
+    checkAdOverlay() {
+        const adVisible = !!this.getVisibleAdFrame();
+        if (adVisible === this.adShowing) return;
+        this.adShowing = adVisible;
+        if (adVisible) {
+            const slide = this.activeSlide;
+            if (slide) slide.pause();
+        } else if (this.audioUnlocked && this.isVisible) {
+            this.playActive();
+        }
     }
 
     // ─── FEED EVENTS ───
@@ -127,7 +163,7 @@ export class ReelsPlayer {
         current.setActive(true);
         this.updateWindow();
 
-        if (this.audioUnlocked && this.isVisible) {
+        if (this.audioUnlocked && this.isVisible && !this.adShowing) {
             current.play({ muted: this.userMuted });
         }
         this.maybeLoadMore();
@@ -147,7 +183,7 @@ export class ReelsPlayer {
 
     playActive() {
         const slide = this.activeSlide;
-        if (!slide || !this.audioUnlocked || !this.isVisible) return;
+        if (!slide || !this.audioUnlocked || !this.isVisible || this.adShowing) return;
         slide.play({ muted: this.userMuted });
     }
 
@@ -169,7 +205,7 @@ export class ReelsPlayer {
     }
 
     onNeedsResume(slide) {
-        if (slide === this.activeSlide && this.audioUnlocked && this.isVisible) {
+        if (slide === this.activeSlide && this.audioUnlocked && this.isVisible && !this.adShowing) {
             this.playActive();
         }
     }
