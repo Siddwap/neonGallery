@@ -2,6 +2,7 @@
 
 const WATCHLIST_KEY = 'neonWatchlist';
 const HISTORY_KEY = 'neonHistory';
+const REELS_MUTED_KEY = 'neonReelsMuted';
 const MAX_HISTORY = 50;
 
 function readList(key) {
@@ -38,7 +39,7 @@ export function isInWatchlist(video) {
 // Returns true when the video was added.
 export function toggleWatchlist(video) {
     const list = getWatchlist();
-    const index = list.findIndex((v) => (v.id === video.id) || (v.link === video.link));
+    const index = list.findIndex((v) => (v.id === video.id) || (v.link === link));
     if (index > -1) {
         list.splice(index, 1);
         writeList(WATCHLIST_KEY, list);
@@ -62,6 +63,24 @@ export function addToHistory(video) {
     });
     if (history.length > MAX_HISTORY) history = history.slice(0, MAX_HISTORY);
     writeList(HISTORY_KEY, history);
+}
+
+// Remembers the reels player mute choice across page reloads.
+// Returns true when the player was muted last time. Default is unmuted.
+export function getReelsMuted() {
+    try {
+        return localStorage.getItem(REELS_MUTED_KEY) === '1';
+    } catch (error) {
+        return false;
+    }
+}
+
+export function setReelsMuted(muted) {
+    try {
+        localStorage.setItem(REELS_MUTED_KEY, muted ? '1' : '0');
+    } catch (error) {
+        // Storage can be full or blocked. The app still works for this session.
+    }
 }
 
 // Saves a thumbnail that was fetched later into saved My List / History items.
