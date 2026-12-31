@@ -4,6 +4,7 @@ export const HOME_CONFIG = Object.freeze({
     API_BASE: "https://teradiskadda.in/api/v1/videos?page=",
     SEARCH_API: "https://app.teradiskadda.in/api/search?q=",
     THUMB_API: "https://app.teradiskadda.in/fvp/api/search/video",
+    TERA_API: "https://tera-api1.kahanicoactail.workers.dev/?url=",
     PER_PAGE: 100,
     LOCAL_PER_PAGE: 10,
     BOT_BASE: "https://t.me/neon_player_bot/app?startapp=",
