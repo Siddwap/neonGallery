@@ -6,12 +6,14 @@ const SCROLL_IDLE_MS = 90;
 
 // Controls which reel is active, plays only that reel, and preloads only its neighbors.
 export class ReelsPlayer {
-    constructor({ container, tapToPlay, initialLoader, loadMoreIndicator, emptyState, feed }) {
+    constructor({ container, tapToPlay, initialLoader, loadMoreIndicator, emptyState, networkError, networkBanner, feed }) {
         this.container = container;
         this.tapToPlay = tapToPlay;
         this.initialLoader = initialLoader;
         this.loadMoreIndicator = loadMoreIndicator;
         this.emptyState = emptyState;
+        this.networkError = networkError;
+        this.networkBanner = networkBanner;
         this.feed = feed;
 
         this.slides = [];
@@ -69,6 +71,7 @@ export class ReelsPlayer {
     showEmptyState() {
         this.initialLoader.classList.remove('show');
         this.loadMoreIndicator.classList.remove('show');
+        this.hideNetworkState();
         this.emptyState.classList.add('show');
     }
 
@@ -76,8 +79,24 @@ export class ReelsPlayer {
         this.emptyState.classList.remove('show');
     }
 
+    // First load failed: full-screen No internet screen.
+    // Later page failed: keep playing and show a small Retry banner.
+    showNetworkError(hasContent) {
+        this.initialLoader.classList.remove('show');
+        this.loadMoreIndicator.classList.remove('show');
+        this.emptyState.classList.remove('show');
+        this.networkError.classList.toggle('show', !hasContent);
+        this.networkBanner.classList.toggle('show', !!hasContent);
+    }
+
+    hideNetworkState() {
+        this.networkError.classList.remove('show');
+        this.networkBanner.classList.remove('show');
+    }
+
     addReels(reels) {
         if (!reels || reels.length === 0) return;
+        this.hideNetworkState();
         this.emptyState.classList.remove('show');
 
         const isFirstBatch = this.slides.length === 0;
