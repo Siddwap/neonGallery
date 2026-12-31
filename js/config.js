@@ -18,11 +18,11 @@ export const REELS_CONFIG = Object.freeze({
     AD_CONFIG: {
         ENABLED: true,
         IN_APP_SETTINGS: {
-            frequency: 3,      // max 3 ads in 6 minutes
-            capping: 0.1,      // 6 minutes window
-            interval: 30,      // 30 sec between ads
-            timeout: 10,       // 10 sec delay before first ad
-            everyPage: false   // session continue
+            frequency: 3,      // max 3 ads per session
+            capping: 0.1,      // session duration in hours (0.1 = 6 minutes)
+            interval: 120,     // 2 minutes between ads
+            timeout: 120,      // first ad after 2 minutes
+            everyPage: false   // session continues across pages
         }
     }
 });
