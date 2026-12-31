@@ -1,5 +1,6 @@
 import { escapeHtml, formatNumber, formatTime } from '../utils.js';
 import { REELS_CONFIG } from '../config.js';
+import { getCommentCount, openComments } from './comments.js';
 
 // One full-screen reel: video element, overlay UI, timeline, like/share/mute actions.
 // The video source is attached only when the reel is near the active position.
@@ -39,6 +40,7 @@ export class ReelSlide {
         const title = escapeHtml(reel.title || 'Untitled');
         const likeText = formatNumber(this.likes);
         const likeIcon = this.liked ? '❤️' : '🤍';
+        const commentCount = getCommentCount(reel);
 
         const item = document.createElement('div');
         item.className = 'reel-item';
@@ -65,7 +67,7 @@ export class ReelSlide {
                     </button>
                     <button class="action-btn comment-btn" data-id="${idAttr}" type="button">
                         <div class="action-icon">💬</div>
-                        <div class="action-count">${Math.floor(Math.random() * 50)}</div>
+                        <div class="action-count comment-count">${commentCount}</div>
                     </button>
                     <button class="action-btn share-btn" data-id="${idAttr}" type="button">
                         <div class="action-icon">📤</div>
@@ -114,6 +116,7 @@ export class ReelSlide {
         this.likeIcon = q('.like-btn .action-icon');
         this.likeCountEl = q('.like-count');
         this.commentBtn = q('.comment-btn');
+        this.commentCountEl = q('.comment-count');
         this.shareBtn = q('.share-btn');
         this.muteBtn = q('.mute-btn');
         this.muteIcon = q('.mute-icon');
@@ -468,8 +471,11 @@ export class ReelSlide {
 
         this.commentBtn.addEventListener('click', (event) => {
             event.stopPropagation();
-            const comment = prompt('💬 Add a comment:');
-            if (comment && comment.trim()) alert('✅ Comment posted! (Demo)');
+            openComments(reel, {
+                onCountChange: (count) => {
+                    if (this.commentCountEl) this.commentCountEl.textContent = String(count);
+                }
+            });
         });
 
         this.shareBtn.addEventListener('click', async (event) => {
