@@ -165,7 +165,7 @@
             padding: 0.25rem 0.6rem; border-radius: 20px; white-space: nowrap;
         }
 
-        .action-row { display: flex; gap: 10px; margin: 0.6rem 1rem 1.2rem; }
+        .action-row { display: flex; gap: 10px; margin: 0.6rem 1rem 0.9rem; }
 
         .play-btn {
             flex: 1; background: linear-gradient(90deg, #00c8ff, #aa00ff);
@@ -174,7 +174,9 @@
             letter-spacing: 1.5px; color: #fff; text-decoration: none;
             box-shadow: 0 0 15px #00aaff;
             display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-family: inherit;
         }
+        .thumb-wrapper { cursor: pointer; }
 
         .icon-btn {
             width: 48px; height: 48px; border-radius: 50%;
