@@ -1,0 +1,429 @@
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            background: #000;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, sans-serif;
+            color: #fff;
+            overscroll-behavior: none;
+            touch-action: pan-y;
+        }
+
+        .reels-container {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-y: contain;
+        }
+        .reels-container::-webkit-scrollbar { display: none; }
+
+        .reel-item {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            scroll-snap-align: start;
+            scroll-snap-stop: always;
+            position: relative;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .reel-video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+        }
+
+        /* Instagram-style minimal buffering spinner */
+        .video-loader {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 30px; height: 30px;
+            margin: -15px 0 0 -15px;
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            z-index: 6;
+            display: none;
+        }
+        .reel-item.loading .video-loader { display: block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .tap-play-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            z-index: 18;
+            cursor: pointer;
+        }
+        .tap-play-overlay.show { display: flex; }
+
+        .tap-play-overlay .play-circle {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00c8ff, #ff00e0);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            color: #fff;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.7), 0 0 80px rgba(255, 0, 224, 0.4);
+            animation: pulse 1.8s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        .tap-play-overlay .tap-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.95rem;
+            letter-spacing: 2px;
+            color: #fff;
+            text-transform: uppercase;
+            text-shadow: 0 0 15px rgba(0, 255, 255, 0.8);
+        }
+
+        .tap-to-play {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.78);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            z-index: 500;
+            backdrop-filter: blur(4px);
+            cursor: pointer;
+            transition: opacity 0.4s;
+        }
+        .tap-to-play.hide { opacity: 0; pointer-events: none; }
+
+        .tap-play-btn {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00c8ff, #ff00e0);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            color: #fff;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.7), 0 0 80px rgba(255, 0, 224, 0.4);
+            animation: pulse 1.8s ease-in-out infinite;
+        }
+        .tap-play-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.1rem;
+            letter-spacing: 3px;
+            color: #fff;
+            text-transform: uppercase;
+            text-shadow: 0 0 15px rgba(0, 255, 255, 0.8);
+        }
+
+        .reel-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+
+        .reel-info {
+            position: absolute;
+            bottom: 130px; left: 16px; right: 90px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+            z-index: 15;
+        }
+        .reel-user { font-size: 0.95rem; font-weight: 700; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.8); letter-spacing: 0.5px; }
+        .reel-title { font-size: 0.9rem; font-weight: 400; color: #fff; line-height: 1.4; text-shadow: 0 2px 6px rgba(0,0,0,0.8); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .reel-stats { display: flex; align-items: center; gap: 12px; font-size: 0.78rem; color: rgba(255, 255, 255, 0.85); margin-top: 4px; }
+        .reel-stats span { display: flex; align-items: center; gap: 4px; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+
+        .reel-actions {
+            position: absolute;
+            right: 10px; bottom: 140px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            align-items: center;
+            pointer-events: auto;
+            z-index: 20;
+        }
+        .action-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; background: transparent; border: none; cursor: pointer; color: #fff; font-size: 0.7rem; font-weight: 600; transition: all 0.2s; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+        .action-icon { width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.15); display: flex; align-items: center; justify-content: center; font-size: 1.35rem; backdrop-filter: blur(8px); transition: all 0.2s; }
+        .action-btn:active .action-icon { transform: scale(0.92); }
+        .action-btn.liked .action-icon { color: #ff2d7a; border-color: #ff2d7a; box-shadow: 0 0 15px rgba(255, 45, 122, 0.6); animation: heartBeat 0.4s ease; }
+        @keyframes heartBeat { 0% { transform: scale(1); } 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
+        .action-count { font-size: 0.7rem; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
+
+        .timeline-wrapper { position: absolute; bottom: 95px; left: 16px; right: 16px; height: 28px; display: flex; align-items: center; pointer-events: auto; z-index: 20; cursor: pointer; touch-action: none; }
+        .timeline-track { position: relative; width: 100%; height: 3px; background: rgba(255, 255, 255, 0.25); border-radius: 2px; }
+        .timeline-fill { position: absolute; top: 0; left: 0; height: 100%; width: 0%; background: linear-gradient(90deg, #00f0ff, #ff00e0); border-radius: 2px; box-shadow: 0 0 8px rgba(0, 240, 255, 0.7); pointer-events: none; }
+        .timeline-thumb { position: absolute; top: 50%; left: 0%; width: 12px; height: 12px; background: #fff; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 10px rgba(0, 240, 255, 0.9); pointer-events: none; transition: transform 0.15s; }
+        .timeline-wrapper:active .timeline-thumb { transform: translate(-50%, -50%) scale(1.4); }
+        .timeline-times { position: absolute; bottom: -18px; left: 0; right: 0; display: flex; justify-content: space-between; font-size: 0.65rem; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 3px rgba(0,0,0,0.9); pointer-events: none; }
+
+        .play-pause-indicator { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 80px; height: 80px; background: rgba(0, 0, 0, 0.55); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: #fff; opacity: 0; pointer-events: none; z-index: 12; transition: opacity 0.3s; }
+        .play-pause-indicator.show { opacity: 1; }
+
+        .load-more-indicator { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px; color: rgba(255, 255, 255, 0.7); font-size: 0.78rem; letter-spacing: 0.3px; z-index: 100; }
+        .load-more-indicator.show { display: flex; }
+        .load-more-indicator::before { content: ''; width: 16px; height: 16px; border: 2px solid rgba(255, 255, 255, 0.25); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; }
+
+        .back-btn { position: fixed; top: 16px; left: 16px; z-index: 200; width: 40px; height: 40px; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(0, 255, 255, 0.35); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #00ffff; font-size: 1.2rem; cursor: pointer; backdrop-filter: blur(10px); transition: all 0.2s; }
+
+        .empty-state { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000; color: #fff; gap: 16px; z-index: 520; }
+        .empty-state.show { display: flex; }
+        .empty-state .icon { font-size: 4rem; opacity: 0.5; }
+        .empty-state p { color: #8ea8c4; font-size: 1rem; }
+
+        .empty-retry {
+            background: linear-gradient(135deg, #00c8ff, #ff00e0);
+            border: none; border-radius: 24px; padding: 10px 26px;
+            color: #fff; font-weight: 700; font-size: 0.85rem;
+            letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+        }
+
+        /* ─── BUFFERED TIMELINE (shows download progress) ─── */
+        .timeline-buffer { position: absolute; top: 0; left: 0; height: 100%; width: 0%; background: rgba(255, 255, 255, 0.25); border-radius: 2px; pointer-events: none; }
+
+        /* ─── ERROR / RETRY OVERLAY ─── */
+        .reel-error {
+            position: absolute; inset: 0; z-index: 19;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            gap: 14px; padding: 24px; text-align: center;
+            background: rgba(0, 0, 0, 0.72);
+        }
+        .reel-error.show { display: flex; }
+        .reel-error-icon { font-size: 2.4rem; }
+        .reel-error-text { font-size: 0.95rem; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
+        .reel-retry-btn {
+            background: linear-gradient(135deg, #00c8ff, #ff00e0);
+            border: none; border-radius: 24px; padding: 10px 22px;
+            color: #fff; font-weight: 700; font-size: 0.85rem;
+            letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+        }
+        .reel-retry-btn:active { transform: scale(0.95); }
+
+        /* ─── INITIAL FEED LOADER (Instagram-style skeleton) ─── */
+        .initial-loader {
+            position: fixed; inset: 0; z-index: 150;
+            display: none; background: #000;
+            pointer-events: none;
+        }
+        .initial-loader.show { display: block; }
+
+        .reel-skeleton { position: absolute; inset: 0; overflow: hidden; background: #0b0b0b; }
+        .reel-skeleton::after {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.05) 50%, transparent 80%);
+            transform: translateX(-100%);
+            animation: igShimmer 1.5s ease-in-out infinite;
+        }
+        @keyframes igShimmer { to { transform: translateX(100%); } }
+
+        .reel-skeleton .sk-actions {
+            position: absolute; right: 12px; bottom: 150px;
+            display: flex; flex-direction: column; align-items: center; gap: 22px;
+        }
+        .reel-skeleton .sk-circle,
+        .reel-skeleton .sk-avatar,
+        .reel-skeleton .sk-line,
+        .reel-skeleton .sk-timeline {
+            background: rgba(255, 255, 255, 0.14);
+            animation: igPulse 1.4s ease-in-out infinite;
+        }
+        @keyframes igPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+        .reel-skeleton .sk-circle { width: 44px; height: 44px; border-radius: 50%; }
+        .reel-skeleton .sk-info {
+            position: absolute; left: 16px; right: 84px; bottom: 132px;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .reel-skeleton .sk-avatar { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; }
+        .reel-skeleton .sk-lines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+        .reel-skeleton .sk-line { height: 10px; border-radius: 5px; }
+        .reel-skeleton .sk-line-lg { width: 55%; }
+        .reel-skeleton .sk-line-sm { width: 35%; }
+        .reel-skeleton .sk-timeline {
+            position: absolute; left: 16px; right: 16px; bottom: 98px;
+            height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.12);
+        }
+
+        /* ─── INSTAGRAM-STYLE COMMENTS SHEET ─── */
+        .comments-backdrop {
+            position: fixed; inset: 0; z-index: 400;
+            display: flex; align-items: flex-end; justify-content: center;
+            background: rgba(0, 0, 0, 0.6);
+            -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.28s ease;
+        }
+        .comments-backdrop.show { opacity: 1; pointer-events: auto; }
+
+        .comments-sheet {
+            width: 100%; max-width: 480px;
+            height: min(76vh, 620px);
+            height: min(76dvh, 620px);
+            background: #121214;
+            border-radius: 22px 22px 0 0;
+            display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+            transform: translateY(100%);
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .comments-backdrop.show .comments-sheet { transform: translateY(0); }
+
+        .comments-handle {
+            width: 38px; height: 4px; border-radius: 2px;
+            background: rgba(255, 255, 255, 0.22);
+            margin: 8px auto 2px; flex-shrink: 0;
+        }
+
+        .comments-header {
+            position: relative; flex-shrink: 0;
+            height: 44px; display: flex; align-items: center; justify-content: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        }
+        .comments-title { font-size: 0.92rem; font-weight: 700; letter-spacing: 0.2px; color: #fff; }
+        .comments-count { color: #8e8e93; font-weight: 500; font-size: 0.85rem; margin-left: 4px; }
+        .comments-close {
+            position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            width: 34px; height: 34px; border-radius: 50%;
+            background: transparent; border: none; color: #fff; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.2s;
+        }
+        .comments-close:active { background: rgba(255, 255, 255, 0.1); }
+
+        .comments-list {
+            flex: 1; overflow-y: auto; overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            padding: 14px 16px 10px;
+            display: flex; flex-direction: column; gap: 16px;
+            scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+        }
+        .comments-list::-webkit-scrollbar { width: 4px; }
+        .comments-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 2px; }
+
+        .comment-item { display: flex; align-items: flex-start; gap: 11px; }
+        .comments-avatar {
+            width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.82rem; font-weight: 700; color: #fff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+        .comments-me-avatar {
+            background: linear-gradient(135deg, #2b2b30, #3a3a42);
+            font-size: 0.95rem; border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .comment-body { flex: 1; min-width: 0; }
+        .comment-top { display: flex; align-items: center; gap: 5px; line-height: 1.2; }
+        .comment-user { font-size: 0.8rem; font-weight: 700; color: #fff; }
+        .comment-verified {
+            width: 13px; height: 13px; border-radius: 50%;
+            background: #0095f6; color: #fff; font-size: 8px; font-weight: 700;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .comment-time { font-size: 0.72rem; color: #8e8e93; margin-left: 2px; }
+        .comment-text {
+            margin-top: 3px; font-size: 0.86rem; line-height: 1.38;
+            color: #f1f1f3; overflow-wrap: anywhere;
+        }
+        .comment-actions { margin-top: 5px; display: flex; gap: 14px; }
+        .comment-reply { font-size: 0.74rem; font-weight: 600; color: #8e8e93; cursor: pointer; }
+        .comment-reply:active { color: #fff; }
+
+        .comment-like { display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 2px; min-width: 26px; }
+        .comment-heart {
+            background: none; border: none; padding: 4px; cursor: pointer;
+            color: #8e8e93; display: flex; align-items: center; justify-content: center;
+        }
+        .comment-heart.liked { color: #ff3040; }
+        .comment-heart.bump svg { animation: commentHeartBeat 0.35s ease; }
+        @keyframes commentHeartBeat {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.35); }
+            100% { transform: scale(1); }
+        }
+        .comment-likes { font-size: 0.68rem; color: #8e8e93; line-height: 1; min-height: 0.68rem; }
+
+        .comments-footer {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 14px; flex-shrink: 0;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            background: #121214;
+        }
+        .comments-input-wrap {
+            flex: 1; min-width: 0;
+            background: #232327; border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 22px; padding: 0 14px;
+            transition: border-color 0.2s;
+        }
+        .comments-input-wrap:focus-within { border-color: rgba(255, 255, 255, 0.24); }
+        .comments-input {
+            width: 100%; height: 40px; background: transparent; border: none; outline: none;
+            color: #fff; font-size: 0.86rem; font-family: inherit;
+        }
+        .comments-input::placeholder { color: #7c7c82; }
+        .comments-post {
+            background: none; border: none; color: #0095f6;
+            font-weight: 700; font-size: 0.85rem; font-family: inherit;
+            cursor: pointer; padding: 8px 4px; flex-shrink: 0;
+            transition: opacity 0.2s, transform 0.15s;
+        }
+        .comments-post:disabled { opacity: 0.35; cursor: default; }
+        .comments-post:not(:disabled):active { transform: scale(0.94); }
+
+        /* ─── NETWORK ERROR STATES ─── */
+        .network-error {
+            position: fixed; inset: 0; z-index: 520;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            background: #000; color: #fff; gap: 12px; padding: 24px; text-align: center;
+        }
+        .network-error.show { display: flex; }
+        .network-error .icon { font-size: 3.6rem; opacity: 0.85; }
+        .network-error h3 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.3px; }
+        .network-error p { color: #8ea8c4; font-size: 0.9rem; line-height: 1.4; }
+        .network-error .empty-retry { margin-top: 8px; }
+
+        .network-banner {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            display: none; align-items: center; gap: 10px;
+            padding: 7px 8px 7px 16px;
+            background: rgba(18, 18, 20, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 999px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            color: #fff; font-size: 0.8rem; font-weight: 600;
+            z-index: 520; white-space: nowrap;
+        }
+        .network-banner.show { display: flex; }
+        .network-banner button {
+            background: #0095f6; border: none; color: #fff;
+            font-family: inherit; font-size: 0.76rem; font-weight: 700;
+            padding: 6px 14px; border-radius: 999px; cursor: pointer;
+            transition: transform 0.15s, opacity 0.2s;
+        }
+        .network-banner button:active { transform: scale(0.94); }
