@@ -7,6 +7,7 @@ import { escapeHtml, copyToClipboard, shareLink } from './utils.js';
 import { ThumbnailQueue } from './thumbnailQueue.js';
 import { getWatchlist, toggleWatchlist, addToHistory, updateLibraryThumbnail } from './storage.js';
 import { VideoPlayer } from './player/player.js';
+import { showRewardedAd } from './rewardedAd.js';
 
 const { THUMB_API } = HOME_CONFIG;
 
@@ -254,6 +255,14 @@ export class WatchPage {
         this.player.load(videoLink(video), { title: video.title || '' });
     }
 
+    async playWithAd(video) {
+        if (!video || !this.opened) return;
+        // Call the ad first, inside the click handler, then play the video.
+        await showRewardedAd();
+        if (!this.opened) return;
+        this.selectVideo(video);
+    }
+
     selectVideo(video) {
         if (!video || !this.opened) return;
         this.currentVideo = video;
@@ -437,7 +446,7 @@ export class WatchPage {
             } else if (btn.classList.contains('share-btn')) {
                 shareLink(video.title || 'Untitled video', link);
             } else if (btn.classList.contains('play-btn')) {
-                this.selectVideo(video);
+                this.playWithAd(video);
             }
             return;
         }
@@ -446,7 +455,7 @@ export class WatchPage {
         if (thumb) {
             const index = Number(thumb.getAttribute('data-play-index'));
             const video = this.videos[index];
-            if (video) this.selectVideo(video);
+            if (video) this.playWithAd(video);
         }
     }
 
