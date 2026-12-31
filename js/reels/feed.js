@@ -2,10 +2,11 @@ import { REELS_CONFIG } from '../config.js';
 
 // Loads reels from the same API as before, one random page at a time.
 export class ReelsFeed {
-    constructor({ onReels, onLoadingChange, onEmpty }) {
+    constructor({ onReels, onLoadingChange, onEmpty, onNetworkError }) {
         this.onReels = onReels;
         this.onLoadingChange = onLoadingChange;
         this.onEmpty = onEmpty;
+        this.onNetworkError = onNetworkError;
 
         this.offset = 0;
         this.hasMore = true;
@@ -92,15 +93,10 @@ export class ReelsFeed {
             console.error('Fetch reels failed:', error);
             if (this.emittedCount === 0) {
                 this.hasMore = true;
-                this.onEmpty();
-            } else if (this.hasMore) {
-                // Later page failed: try again after a short pause.
-                this.clearRetry();
-                this.retryTimer = setTimeout(() => {
-                    this.retryTimer = null;
-                    this.loadMore();
-                }, this.retryDelay);
-                this.retryDelay = Math.min(this.retryDelay * 2, 10000);
+                this.onNetworkError(false);
+            } else {
+                // Later page failed: keep current reels and offer a Retry button.
+                this.onNetworkError(true);
             }
         } finally {
             this.isLoading = false;

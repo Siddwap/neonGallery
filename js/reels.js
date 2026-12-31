@@ -20,6 +20,10 @@ const emptyRetry = document.getElementById('emptyRetry');
 const backBtn = document.getElementById('backBtn');
 const tapToPlay = document.getElementById('tapToPlay');
 const initialLoader = document.getElementById('initialLoader');
+const networkError = document.getElementById('networkError');
+const networkBanner = document.getElementById('networkBanner');
+const networkRetryBtn = document.getElementById('networkRetryBtn');
+const bannerRetryBtn = document.getElementById('bannerRetryBtn');
 
 backBtn.addEventListener('click', () => {
     window.location.href = 'index.html';
@@ -30,7 +34,8 @@ let player;
 const feed = new ReelsFeed({
     onReels: (reels) => player.addReels(reels),
     onLoadingChange: (isLoading) => player.setLoadingState(isLoading),
-    onEmpty: () => player.showEmptyState()
+    onEmpty: () => player.showEmptyState(),
+    onNetworkError: (hasContent) => player.showNetworkError(hasContent)
 });
 
 player = new ReelsPlayer({
@@ -39,7 +44,20 @@ player = new ReelsPlayer({
     initialLoader: initialLoader,
     loadMoreIndicator: loadMoreIndicator,
     emptyState: emptyState,
+    networkError: networkError,
+    networkBanner: networkBanner,
     feed: feed
+});
+
+const retryAfterNetworkError = () => {
+    player.hideNetworkState();
+    feed.retryInitial();
+};
+networkRetryBtn.addEventListener('click', retryAfterNetworkError);
+bannerRetryBtn.addEventListener('click', retryAfterNetworkError);
+window.addEventListener('online', () => {
+    const shown = networkError.classList.contains('show') || networkBanner.classList.contains('show');
+    if (shown) retryAfterNetworkError();
 });
 
 emptyRetry.addEventListener('click', () => {
