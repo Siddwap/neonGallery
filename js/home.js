@@ -2,6 +2,7 @@ import { HOME_CONFIG } from './config.js';
 import { escapeHtml, copyToClipboard, shareLink } from './utils.js';
 import { buildCardHtml } from './cards.js';
 import { WatchPage } from './watch.js';
+import { showRewardedAd } from './rewardedAd.js';
 import {
     getWatchlist,
     getHistory,
@@ -275,6 +276,13 @@ function createWatchFeed() {
     };
 }
 
+async function playWithAd(video) {
+    if (!video) return;
+    // Call the ad first, inside the click handler, then open the player.
+    await showRewardedAd();
+    openWatch(video);
+}
+
 function openWatch(video) {
     if (!video) return;
     const link = video.link || video.url;
@@ -314,7 +322,7 @@ videoContainer.addEventListener('click', (event) => {
         } else if (btn.classList.contains('share-btn')) {
             shareLink(video.title, link);
         } else if (btn.classList.contains('play-btn')) {
-            openWatch(video);
+            playWithAd(video);
         }
         return;
     }
@@ -323,7 +331,7 @@ videoContainer.addEventListener('click', (event) => {
     if (thumb) {
         const index = Number(thumb.getAttribute('data-play-index'));
         const video = currentVideosData[index];
-        if (video) openWatch(video);
+        if (video) playWithAd(video);
     }
 });
 
