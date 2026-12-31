@@ -260,7 +260,7 @@
             // ─── CONFIG ───
             const API_BASE = "https://desireels.kahanicoactail.workers.dev/api/feed/archive?mode=explore";
             const LIMIT = 30;
-            const MAX_RANDOM_PAGE = 50;
+            const MAX_RANDOM_PAGE = 20;
 
             // ═══════════════════════════════════════════
             // 📺 MONETAG AD CONFIG
@@ -783,14 +783,14 @@
                     const shareData = {
                         title: reel.title || 'Desi Reels',
                         text: 'Watch this amazing reel on Desi Reels!',
-                        url: window.location.href
+                        url: "https://t.me/desihub699_bot"
                     };
                     if (navigator.share) {
                         try { await navigator.share(shareData); }
                         catch (err) { if (err.name !== 'AbortError') console.log('Share failed', err); }
                     } else {
                         try {
-                            await navigator.clipboard.writeText(window.location.href);
+                            await navigator.clipboard.writeText("https://t.me/desihub699_bot");
                             alert("🔗 Link copied!");
                         } catch (err) {
                             window.open(`https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent('Watch this reel!')}`, '_blank');
