@@ -1,5 +1,6 @@
 import { ReelSlide } from './slide.js';
 import { initMonetagInApp } from './ads.js';
+import { getReelsMuted, setReelsMuted } from '../storage.js';
 
 const SCROLL_IDLE_MS = 90;
 
@@ -18,7 +19,7 @@ export class ReelsPlayer {
         this.likedIds = new Set();
 
         this.audioUnlocked = false;
-        this.userMuted = false;
+        this.userMuted = getReelsMuted();
         this.isVisible = !document.hidden;
 
         this.scrollIdleTimer = null;
@@ -134,7 +135,6 @@ export class ReelsPlayer {
     unlock() {
         if (this.audioUnlocked) return;
         this.audioUnlocked = true;
-        this.userMuted = false;
         this.tapToPlay.classList.add('hide');
         initMonetagInApp();
         this.playActive();
@@ -170,6 +170,7 @@ export class ReelsPlayer {
     toggleMute() {
         if (!this.audioUnlocked) return;
         this.userMuted = !this.userMuted;
+        setReelsMuted(this.userMuted);
         this.slides.forEach((slide) => slide.applyMute(this.userMuted));
     }
 
