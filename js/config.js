@@ -20,7 +20,7 @@ export const REELS_CONFIG = Object.freeze({
         IN_APP_SETTINGS: {
             frequency: 3,      // max 3 ads per session
             capping: 0.1,      // session duration in hours (0.1 = 6 minutes)
-            interval: 120,     // 2 minutes between ads
+            interval: 115,     // 115 sec between ads, so 3rd ad lands inside 6 min
             timeout: 120,      // first ad after 2 minutes
             everyPage: false   // session continues across pages
         }
