@@ -165,7 +165,7 @@
             padding: 0.25rem 0.6rem; border-radius: 20px; white-space: nowrap;
         }
 
-        .action-row { display: flex; gap: 10px; margin: 0.6rem 1rem 0.9rem; }
+        .action-row { display: flex; gap: 10px; margin: 0.6rem 1rem 1.2rem; }
 
         .play-btn {
             flex: 1; background: linear-gradient(90deg, #00c8ff, #aa00ff);
