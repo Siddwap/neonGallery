@@ -1066,19 +1066,6 @@ export class VideoPlayer {
     toggleRotate() {
         this.rotated = !this.rotated;
         this.applyRotation();
-        if (this.rotated) {
-            try {
-                if (screen.orientation && typeof screen.orientation.lock === 'function') {
-                    screen.orientation.lock('landscape').catch(() => {});
-                }
-            } catch (error) { /* ignore */ }
-        } else {
-            try {
-                if (screen.orientation && typeof screen.orientation.unlock === 'function') {
-                    screen.orientation.unlock();
-                }
-            } catch (error) { /* ignore */ }
-        }
         this.showControls();
     }
 
@@ -1086,22 +1073,39 @@ export class VideoPlayer {
         const root = this.root;
         if (!root) return;
         if (this.rotated) {
-            const rect = root.getBoundingClientRect();
-            const w = rect.width || 1;
-            const h = rect.height || 1;
-            const scale = Math.max(w, h) / Math.min(w, h);
-            root.style.transform = `rotate(90deg) scale(${scale})`;
-            root.style.transformOrigin = 'center center';
+            // Force a landscape layout without scaling, so nothing zooms and the
+            // timeline/controls stay usable (works in Telegram mini app too).
             root.classList.add('vp-rotated');
+            root.style.position = 'fixed';
+            root.style.top = '0';
+            root.style.left = '0';
+            root.style.width = '100vh';
+            root.style.height = '100vw';
+            root.style.transform = 'rotate(90deg) translateY(-100%)';
+            root.style.transformOrigin = 'top left';
         } else {
+            root.classList.remove('vp-rotated');
+            root.style.position = '';
+            root.style.top = '';
+            root.style.left = '';
+            root.style.width = '';
+            root.style.height = '';
             root.style.transform = '';
             root.style.transformOrigin = '';
-            root.classList.remove('vp-rotated');
         }
         if (this.video) {
             this.video.style.transform = '';
             this.video.style.transformOrigin = '';
         }
+        // Best-effort native orientation lock; ignore when unsupported.
+        try {
+            if (this.rotated && screen.orientation && typeof screen.orientation.lock === 'function') {
+                screen.orientation.lock('landscape').catch(() => {});
+            } else if (!this.rotated && screen.orientation && typeof screen.orientation.unlock === 'function') {
+                screen.orientation.unlock();
+            }
+        } catch (error) { /* ignore */ }
+
     }
 
     // ─── UI state ───
