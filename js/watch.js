@@ -1,3 +1,6 @@
+// YouTube-style watch page. Plays one video in the built-in player and
+// auto-loads more video cards below while the video plays.
+
 import { HOME_CONFIG } from './config.js';
 import { buildCardHtml } from './cards.js';
 import { escapeHtml, copyToClipboard, shareLink, getPlayerUrl } from './utils.js';
