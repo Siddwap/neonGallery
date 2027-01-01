@@ -10,7 +10,7 @@ export function buildCardHtml(video, index, watchlist, options = {}) {
     const title = escapeHtml(rawTitle);
     const thumbnail = video.thumbnail || '';
     const link = video.link || video.url || '';
-    const size = escapeHtml(video.size || 'Unknown');
+    const size = escapeHtml(video.size || '');
     const hasThumb = thumbnail !== '';
 
     const isSaved = (watchlist || []).some((v) =>
@@ -37,7 +37,7 @@ export function buildCardHtml(video, index, watchlist, options = {}) {
             </div>
             <div class="title-row">
                 <div class="title">${title}</div>
-                <div class="size-badge">📦 ${size}</div>
+                ${size ? `<div class="size-badge">📦 ${size}</div>` : ''}
             </div>
             <div class="action-row">
                 <button type="button" class="play-btn" data-index="${index}">▶ PLAY</button>
