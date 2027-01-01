@@ -3,12 +3,12 @@
 
 import { HOME_CONFIG } from './config.js';
 import { buildCardHtml } from './cards.js';
-import { escapeHtml, copyToClipboard, shareLink, getPlayerUrl } from './utils.js';
+import { escapeHtml, copyToClipboard, shareLink } from './utils.js';
 import { ThumbnailQueue } from './thumbnailQueue.js';
 import { getWatchlist, toggleWatchlist, addToHistory, updateLibraryThumbnail } from './storage.js';
 import { VideoPlayer } from './player/player.js';
-import { isTeraLink } from './player/source.js';
 import { showRewardedAd } from './rewardedAd.js';
+import { getBotPlayUrl } from './sharedLink.js';
 
 const { THUMB_API } = HOME_CONFIG;
 
@@ -18,15 +18,13 @@ function videoLink(video) {
     return (video && (video.link || video.url)) || '';
 }
 
-// Returns the link that should be shared/copied for a video. Prefer the
-// Telegram player deep link for Terabox videos so the recipient can play it
-// directly in the mini app.
+// Returns the link that should be shared/copied for a video. Prefer a
+// Telegram bot deep link so the recipient opens the mini app and plays it,
+// for both Terabox and full (non-Terabox) URLs.
 function getWatchShareUrl(link) {
     if (!link) return '';
-    if (isTeraLink(link)) {
-        const playerUrl = getPlayerUrl(link);
-        if (playerUrl && playerUrl !== HOME_CONFIG.BOT_BASE) return playerUrl;
-    }
+    const botUrl = getBotPlayUrl(link);
+    if (botUrl) return botUrl;
     return link;
 }
 
