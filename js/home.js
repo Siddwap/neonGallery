@@ -11,6 +11,7 @@ import {
     updateLibraryThumbnail
 } from './storage.js';
 import { ThumbnailQueue } from './thumbnailQueue.js';
+import { getSharedVideo } from './sharedLink.js';
 
 const tg = window.Telegram?.WebApp;
 if (tg) {
@@ -22,6 +23,7 @@ const { API_BASE, SEARCH_API, THUMB_API, PER_PAGE, LOCAL_PER_PAGE, MAX_PAGE_BUTT
 
 // ─── DOM ───
 const videoContainer = document.getElementById('videoContainer');
+const sharedSection = document.getElementById('sharedSection');
 const pageNumbersEl = document.getElementById('pageNumbers');
 const gotoInput = document.getElementById('gotoInput');
 const gotoBtn = document.getElementById('gotoBtn');
@@ -56,6 +58,7 @@ let homeApiTotalPages = 1;
 
 let renderGeneration = 0;
 let missingThumbTimer = null;
+let sharedVideo = null;
 
 // ─── HELPERS ───
 function setActiveNav(activeBtn) {
@@ -218,6 +221,16 @@ function refreshHomeBookmarks() {
         btn.classList.toggle('saved', isSaved);
         btn.textContent = isSaved ? '🔖' : '🤍';
     });
+    if (sharedVideo) {
+        const btn = sharedSection.querySelector('.bookmark-btn');
+        if (btn) {
+            const isSaved = watchlist.some((v) =>
+                (v.id === sharedVideo.id) || (v.link === sharedVideo.link) || (v.url === sharedVideo.link)
+            );
+            btn.classList.toggle('saved', isSaved);
+            btn.textContent = isSaved ? '🔖' : '🤍';
+        }
+    }
 }
 
 async function fetchVideosRaw(page) {
@@ -295,6 +308,128 @@ function openWatch(video) {
         loadMore: feed.loadMore
     });
 }
+
+// ─── SHARED VIDEO (URL / TELEGRAM START PARAM) ───
+
+async function loadSharedThumb() {
+    if (!sharedVideo) return;
+    const letter = (sharedVideo.title || '?').trim().charAt(0).toUpperCase() || '?';
+    const showLetter = () => {
+        const fb = document.getElementById('sfb-0');
+        if (!fb) return;
+        fb.style.display = 'flex';
+        fb.innerHTML = `<span class="fallback-letter">${escapeHtml(letter)}</span>`;
+    };
+    try {
+        const res = await fetch(THUMB_API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: sharedVideo.link })
+        });
+        const data = await res.json();
+        const thumb = (data && data.status && data.response && data.response[0] && data.response[0].thumbnail) || '';
+        const img = document.getElementById('simg-0');
+        const fb = document.getElementById('sfb-0');
+        if (!thumb || !img) {
+            showLetter();
+            return;
+        }
+        sharedVideo.thumbnail = thumb;
+        img.onload = () => {
+            img.style.display = 'block';
+            if (fb) fb.style.display = 'none';
+        };
+        img.onerror = () => {
+            img.style.display = 'none';
+            showLetter();
+        };
+        img.src = thumb;
+    } catch (error) {
+        showLetter();
+    }
+}
+
+function setupSharedVideo() {
+    const shared = getSharedVideo();
+    if (!shared) return;
+    sharedVideo = shared;
+    sharedSection.style.display = 'flex';
+    sharedSection.style.flexDirection = 'column';
+    sharedSection.style.gap = '0.75rem';
+    sharedSection.style.marginBottom = '1.5rem';
+    sharedSection.innerHTML = `<div style="font-size:0.85rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#00ffff;text-shadow:0 0 8px rgba(0,255,255,0.4);">Shared video</div>` +
+        buildCardHtml(shared, 0, getWatchlist(), { prefix: 's' });
+    loadSharedThumb();
+}
+
+async function playSharedWithAd() {
+    if (!sharedVideo) return;
+    // Call the ad first, inside the click handler, then open the player.
+    await showRewardedAd();
+    openSharedWatch(sharedVideo);
+}
+
+function createHomeFeedFromPageOne() {
+    let nextPage = 1;
+    let maxPages = 1;
+    return {
+        initial: [],
+        loadMore: async () => {
+            if (nextPage > maxPages) return [];
+            const json = await fetchVideosRaw(nextPage);
+            maxPages = json.last_page || maxPages;
+            nextPage++;
+            return json.data || [];
+        }
+    };
+}
+
+function openSharedWatch(video) {
+    if (!video || !video.link) return;
+    addToHistory({
+        id: video.id,
+        title: video.title,
+        thumbnail: video.thumbnail,
+        size: video.size,
+        link: video.link
+    });
+    const inHomeMode = !isSearchMode && !isWatchlistMode && !isHistoryMode;
+    const feed = (inHomeMode && homeCache.data) ? createWatchFeed() : createHomeFeedFromPageOne();
+    watchPage.open({
+        video,
+        initialVideos: feed.initial,
+        loadMore: feed.loadMore
+    });
+}
+
+sharedSection.addEventListener('click', (event) => {
+    if (!sharedVideo) return;
+    const btn = event.target.closest('button');
+    if (btn) {
+        if (btn.classList.contains('bookmark-btn')) {
+            const isAdded = toggleWatchlist({
+                id: sharedVideo.id,
+                title: sharedVideo.title,
+                thumbnail: sharedVideo.thumbnail,
+                size: sharedVideo.size,
+                link: sharedVideo.link
+            });
+            btn.classList.toggle('saved', isAdded);
+            btn.textContent = isAdded ? '🔖' : '🤍';
+        } else if (btn.classList.contains('copy-btn')) {
+            copyToClipboard(sharedVideo.link);
+            btn.style.color = '#a3ff12';
+            setTimeout(() => { btn.style.color = ''; }, 500);
+        } else if (btn.classList.contains('share-btn')) {
+            shareLink(sharedVideo.title, sharedVideo.link);
+        } else if (btn.classList.contains('play-btn')) {
+            playSharedWithAd();
+        }
+        return;
+    }
+    const thumb = event.target.closest('.thumb-wrapper');
+    if (thumb) playSharedWithAd();
+});
 
 // ─── CARD ACTIONS ───
 videoContainer.addEventListener('click', (event) => {
@@ -558,4 +693,5 @@ gotoInput.addEventListener('keydown', (event) => {
 });
 
 // ─── START ───
+setupSharedVideo();
 fetchPage(1);
