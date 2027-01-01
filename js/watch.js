@@ -3,10 +3,11 @@
 
 import { HOME_CONFIG } from './config.js';
 import { buildCardHtml } from './cards.js';
-import { escapeHtml, copyToClipboard, shareLink } from './utils.js';
+import { escapeHtml, copyToClipboard, shareLink, getPlayerUrl } from './utils.js';
 import { ThumbnailQueue } from './thumbnailQueue.js';
 import { getWatchlist, toggleWatchlist, addToHistory, updateLibraryThumbnail } from './storage.js';
 import { VideoPlayer } from './player/player.js';
+import { isTeraLink } from './player/source.js';
 import { showRewardedAd } from './rewardedAd.js';
 
 const { THUMB_API } = HOME_CONFIG;
@@ -15,6 +16,18 @@ const fallbackSpinnerHtml = `<div class="spinner-small"></div><span>Loading...</
 
 function videoLink(video) {
     return (video && (video.link || video.url)) || '';
+}
+
+// Returns the link that should be shared/copied for a video. Prefer the
+// Telegram player deep link for Terabox videos so the recipient can play it
+// directly in the mini app.
+function getWatchShareUrl(link) {
+    if (!link) return '';
+    if (isTeraLink(link)) {
+        const playerUrl = getPlayerUrl(link);
+        if (playerUrl && playerUrl !== HOME_CONFIG.BOT_BASE) return playerUrl;
+    }
+    return link;
 }
 
 function videoKey(video) {
@@ -101,13 +114,13 @@ export class WatchPage {
         this.shareBtn.addEventListener('click', () => {
             const video = this.currentVideo;
             if (!video) return;
-            shareLink(video.title || 'Untitled video', videoLink(video));
+            shareLink(video.title || 'Untitled video', getWatchShareUrl(videoLink(video)));
         });
 
         this.copyBtn.addEventListener('click', () => {
             const video = this.currentVideo;
             if (!video) return;
-            copyToClipboard(videoLink(video));
+            copyToClipboard(getWatchShareUrl(videoLink(video)));
             if (this.copyLabel) this.copyLabel.textContent = 'Copied';
             clearTimeout(this.copyTimer);
             this.copyTimer = setTimeout(() => {
@@ -211,8 +224,15 @@ export class WatchPage {
         }
 
         setTimeout(() => {
-            if (this.opened && this.sentinelVisible) this.maybeLoadMore();
-        }, 120);
+            if (!this.opened) return;
+            // When nothing is rendered yet (e.g. shared video), load the first
+            // page directly so the "More videos" section is not empty.
+            if (this.videos.length === 0 && !this.exhausted) {
+                this.maybeLoadMore();
+                return;
+            }
+            if (this.sentinelVisible) this.maybeLoadMore();
+        }, 150);
     }
 
     close() {
@@ -441,11 +461,11 @@ export class WatchPage {
                 this.updateSaveButton();
                 if (this.onWatchlistChange) this.onWatchlistChange();
             } else if (btn.classList.contains('copy-btn')) {
-                copyToClipboard(link);
+                copyToClipboard(getWatchShareUrl(link));
                 btn.style.color = '#a3ff12';
                 setTimeout(() => { btn.style.color = ''; }, 500);
             } else if (btn.classList.contains('share-btn')) {
-                shareLink(video.title || 'Untitled video', link);
+                shareLink(video.title || 'Untitled video', getWatchShareUrl(link));
             } else if (btn.classList.contains('play-btn')) {
                 this.playWithAd(video);
             }
