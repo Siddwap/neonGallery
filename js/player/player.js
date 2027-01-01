@@ -278,6 +278,10 @@ export class VideoPlayer {
                 this.updateFullscreenUI();
                 if (!tg.isFullscreen && this.fauxFs) this.exitFauxFullscreen(false);
             });
+            tg.onEvent('fullscreenFailed', () => {
+                // Keep the in-app fullscreen layout when native fullscreen is unavailable.
+                if (this.fauxFs) this.updateFullscreenUI();
+            });
         }
     }
 
@@ -287,6 +291,12 @@ export class VideoPlayer {
 
         const ratioFromEvent = (event) => {
             const rect = bar.getBoundingClientRect();
+            // When the player is rotated, the progress bar is drawn vertically,
+            // so seek must follow the vertical axis instead of the horizontal one.
+            if (this.rotated) {
+                if (!rect.height) return 0;
+                return Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+            }
             if (!rect.width) return 0;
             return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
         };
@@ -990,6 +1000,7 @@ export class VideoPlayer {
             if (this.fauxFs) {
                 this.exitFauxFullscreen(true);
             } else {
+                try { if (typeof tg.expand === 'function') tg.expand(); } catch (error) { /* ignore */ }
                 this.enterFauxFullscreen();
                 if (typeof tg.requestFullscreen === 'function' && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast('8.0') && !tg.isFullscreen) {
                     try { tg.requestFullscreen(); } catch (error) { /* ignore */ }
