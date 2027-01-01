@@ -386,6 +386,16 @@ async function loadSharedThumb() {
 async function setupSharedVideo() {
     const shared = getSharedVideo();
     if (!shared) return;
+    // Show only the shared video card first; hide home list/pagination.
+    const infoBar = document.getElementById('infoBar');
+    if (infoBar) infoBar.style.display = 'none';
+    paginationSection.style.display = 'none';
+    videoContainer.innerHTML = '';
+    sharedSection.style.display = 'flex';
+    sharedSection.style.flexDirection = 'column';
+    sharedSection.style.gap = '0.75rem';
+    sharedSection.style.marginBottom = '1.5rem';
+    sharedSection.innerHTML = `<div style="font-size:0.85rem;color:#00ffff;">Loading video details…</div>`;
     // Fetch real title and size from the stream API when available.
     const meta = await fetchStreamMeta(shared.link);
     if (meta) {
@@ -736,5 +746,6 @@ gotoInput.addEventListener('keydown', (event) => {
 });
 
 // ─── START ───
+const hasShared = !!getSharedVideo();
 setupSharedVideo();
-fetchPage(1);
+if (!hasShared) fetchPage(1);
