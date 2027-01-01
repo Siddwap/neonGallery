@@ -1083,18 +1083,24 @@ export class VideoPlayer {
     }
 
     applyRotation() {
-        const video = this.video;
-        if (!video) return;
+        const root = this.root;
+        if (!root) return;
         if (this.rotated) {
-            const rect = this.root.getBoundingClientRect();
+            const rect = root.getBoundingClientRect();
             const w = rect.width || 1;
             const h = rect.height || 1;
             const scale = Math.max(w, h) / Math.min(w, h);
-            video.style.transform = `rotate(90deg) scale(${scale})`;
-            video.style.transformOrigin = 'center center';
+            root.style.transform = `rotate(90deg) scale(${scale})`;
+            root.style.transformOrigin = 'center center';
+            root.classList.add('vp-rotated');
         } else {
-            video.style.transform = '';
-            video.style.transformOrigin = '';
+            root.style.transform = '';
+            root.style.transformOrigin = '';
+            root.classList.remove('vp-rotated');
+        }
+        if (this.video) {
+            this.video.style.transform = '';
+            this.video.style.transformOrigin = '';
         }
     }
 
