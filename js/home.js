@@ -1,5 +1,5 @@
 import { HOME_CONFIG } from './config.js';
-import { escapeHtml, copyToClipboard, shareLink, getPlayerUrl } from './utils.js';
+import { escapeHtml, copyToClipboard, shareLink } from './utils.js';
 import { buildCardHtml } from './cards.js';
 import { WatchPage } from './watch.js';
 import { showRewardedAd } from './rewardedAd.js';
@@ -11,7 +11,7 @@ import {
     updateLibraryThumbnail
 } from './storage.js';
 import { ThumbnailQueue } from './thumbnailQueue.js';
-import { getSharedVideo } from './sharedLink.js';
+import { getSharedVideo, getBotPlayUrl } from './sharedLink.js';
 import { isTeraLink, isDirectMediaUrl } from './player/source.js';
 
 const tg = window.Telegram?.WebApp;
@@ -417,12 +417,10 @@ async function setupSharedVideo() {
 
 function getSharedShareUrl(link) {
     if (!link) return '';
-    // Prefer the Telegram player deep link for Terabox videos so the recipient
-    // opens the mini app and can play directly.
-    if (isTeraLink(link)) {
-        const playerUrl = getPlayerUrl(link);
-        if (playerUrl && playerUrl !== HOME_CONFIG.BOT_BASE) return playerUrl;
-    }
+    // Prefer a Telegram bot deep link so the recipient opens the mini app and
+    // can play directly, for both Terabox and full (non-Terabox) URLs.
+    const botUrl = getBotPlayUrl(link);
+    if (botUrl) return botUrl;
     // Otherwise share the shared-card page URL, keeping the direct video link.
     try {
         const url = new URL(window.location.href);
