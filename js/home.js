@@ -1,5 +1,5 @@
 import { HOME_CONFIG } from './config.js';
-import { escapeHtml, copyToClipboard, shareLink } from './utils.js';
+import { escapeHtml, copyToClipboard, shareLink, getPlayerUrl } from './utils.js';
 import { buildCardHtml } from './cards.js';
 import { WatchPage } from './watch.js';
 import { showRewardedAd } from './rewardedAd.js';
@@ -415,6 +415,26 @@ async function setupSharedVideo() {
     loadSharedThumb();
 }
 
+function getSharedShareUrl(link) {
+    if (!link) return '';
+    // Prefer the Telegram player deep link for Terabox videos so the recipient
+    // opens the mini app and can play directly.
+    if (isTeraLink(link)) {
+        const playerUrl = getPlayerUrl(link);
+        if (playerUrl && playerUrl !== HOME_CONFIG.BOT_BASE) return playerUrl;
+    }
+    // Otherwise share the shared-card page URL, keeping the direct video link.
+    try {
+        const url = new URL(window.location.href);
+        url.search = '';
+        url.hash = '';
+        url.searchParams.set('url', link);
+        return url.toString();
+    } catch (error) {
+        return link;
+    }
+}
+
 async function playSharedWithAd() {
     if (!sharedVideo) return;
     // Call the ad first, inside the click handler, then open the player.
@@ -470,11 +490,11 @@ sharedSection.addEventListener('click', (event) => {
             btn.classList.toggle('saved', isAdded);
             btn.textContent = isAdded ? '🔖' : '🤍';
         } else if (btn.classList.contains('copy-btn')) {
-            copyToClipboard(sharedVideo.link);
+            copyToClipboard(getSharedShareUrl(sharedVideo.link));
             btn.style.color = '#a3ff12';
             setTimeout(() => { btn.style.color = ''; }, 500);
         } else if (btn.classList.contains('share-btn')) {
-            shareLink(sharedVideo.title, sharedVideo.link);
+            shareLink(sharedVideo.title, getSharedShareUrl(sharedVideo.link));
         } else if (btn.classList.contains('play-btn')) {
             playSharedWithAd();
         }
@@ -708,7 +728,7 @@ navReels.addEventListener('click', () => {
 });
 
 navRefresh.addEventListener('click', () => {
-    navRefresh.classList.add('spin');
+    navRefresh.classList.remove('spin');
     if (isWatchlistMode) {
         showWatchlist(currentPage);
         setTimeout(() => navRefresh.classList.remove('spin'), 500);
