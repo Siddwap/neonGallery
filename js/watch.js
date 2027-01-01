@@ -162,6 +162,7 @@ export class WatchPage {
             if (!this.opened || event.key !== 'Escape') return;
             const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
             if (fsEl) return;
+            if (this.player && typeof this.player.isFullscreen === 'function' && this.player.isFullscreen()) return;
             this.close();
         });
     }

@@ -520,6 +520,25 @@ body.watch-open { overflow: hidden; }
     aspect-ratio: auto;
 }
 
+/* In-app fullscreen (used inside Telegram Mini App, where the browser fullscreen API is blocked) */
+.vp.vp-faux-fs {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    aspect-ratio: auto;
+    border-radius: 0;
+}
+.vp.vp-faux-fs .vp-video { width: 100%; height: 100%; }
+.vp.vp-faux-fs .vp-controls {
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+}
+
 /* Mobile tweaks */
 @media (max-width: 600px) {
     .vp-rew,
@@ -533,6 +552,7 @@ body.watch-open { overflow: hidden; }
     .vp-time { font-size: 0.72rem; margin-left: 3px; }
     .vp-text-btn { font-size: 0.72rem; padding: 0 5px; }
     .vp-controls { padding: 30px 6px 4px; }
+    .vp.vp-faux-fs .vp-controls { padding-left: 10px; padding-right: 10px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
     .vp-big-play { width: 58px; height: 58px; }
     .vp-big-icon svg { width: 28px; height: 28px; }
 }
