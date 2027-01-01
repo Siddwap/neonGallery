@@ -62,6 +62,7 @@ export class VideoPlayer {
         this.tapTimer = null;
         this.skipFlashTimer = null;
         this.fauxFs = false;
+        this.tgNativeFs = false;
         this.rotated = false;
 
         this.render();
@@ -276,7 +277,14 @@ export class VideoPlayer {
         if (tg && typeof tg.onEvent === 'function') {
             tg.onEvent('fullscreenChanged', () => {
                 this.updateFullscreenUI();
-                if (!tg.isFullscreen && this.fauxFs) this.exitFauxFullscreen(false);
+                // Only leave the in-app layout when native fullscreen was actually active.
+                if (this.tgNativeFs && !tg.isFullscreen && this.fauxFs) this.exitFauxFullscreen(false);
+                if (!tg.isFullscreen) this.tgNativeFs = false;
+            });
+            tg.onEvent('fullscreenFailed', () => {
+                // Keep the in-app fullscreen layout when native fullscreen is unavailable.
+                this.tgNativeFs = false;
+                if (this.fauxFs) this.updateFullscreenUI();
             });
         }
     }
@@ -287,6 +295,13 @@ export class VideoPlayer {
 
         const ratioFromEvent = (event) => {
             const rect = bar.getBoundingClientRect();
+            // The progress bar may be drawn vertically (rotated layout). Detect
+            // that from its rendered shape so seeking follows the long axis.
+            const vertical = this.rotated || rect.height > rect.width;
+            if (vertical) {
+                if (!rect.height) return 0;
+                return Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+            }
             if (!rect.width) return 0;
             return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
         };
@@ -989,10 +1004,14 @@ export class VideoPlayer {
         if (tg) {
             if (this.fauxFs) {
                 this.exitFauxFullscreen(true);
+                this.tgNativeFs = false;
             } else {
+                try { if (typeof tg.expand === 'function') tg.expand(); } catch (error) { /* ignore */ }
+                try { if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes(); } catch (error) { /* ignore */ }
                 this.enterFauxFullscreen();
                 if (typeof tg.requestFullscreen === 'function' && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast('8.0') && !tg.isFullscreen) {
-                    try { tg.requestFullscreen(); } catch (error) { /* ignore */ }
+                    this.tgNativeFs = true;
+                    try { tg.requestFullscreen(); } catch (error) { this.tgNativeFs = false; /* ignore */ }
                 }
             }
             return;
@@ -1039,6 +1058,7 @@ export class VideoPlayer {
 
     exitFauxFullscreen(exitTelegram) {
         if (!this.fauxFs) return;
+        this.tgNativeFs = false;
         this.fauxFs = false;
         this.root.classList.remove('vp-faux-fs');
         this.updateFullscreenUI();
