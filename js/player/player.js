@@ -21,7 +21,8 @@ const ICONS = {
     volumeOff: '<svg viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.796 8.796 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/></svg>',
     pip: '<svg viewBox="0 0 24 24"><path d="M19 7h-8v6h8V7zm2-4H3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H3V5h18v14z"/></svg>',
     fullscreen: '<svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>',
-    exitFullscreen: '<svg viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>'
+    exitFullscreen: '<svg viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>',
+    rotate: '<svg viewBox="0 0 24 24"><path d="M7.5 5.6L10 7V2H5l1.6 1.6C5 5 4 6.9 4 9c0 2.6 1.6 4.9 4 5.7l.7-1.9C7 12.2 6 10.7 6 9c0-1.3.5-2.5 1.5-3.4zM12 4v2h4v-2h-4zm0 4v2h4V8h-4zm0 4v2h4v-2h-4zm6-8h2v12h-2z"/></svg>'
 };
 
 function formatTime(sec) {
@@ -61,6 +62,7 @@ export class VideoPlayer {
         this.tapTimer = null;
         this.skipFlashTimer = null;
         this.fauxFs = false;
+        this.rotated = false;
 
         this.render();
         this.bindDom();
@@ -122,6 +124,7 @@ export class VideoPlayer {
                         <button type="button" class="vp-btn vp-text-btn vp-speed-btn" aria-label="Playback speed">1x</button>
                         <button type="button" class="vp-btn vp-text-btn vp-quality-btn" aria-label="Video quality" hidden>Auto</button>
                         <button type="button" class="vp-btn vp-pip-btn" aria-label="Picture in picture">${ICONS.pip}</button>
+                        <button type="button" class="vp-btn vp-rotate-btn" aria-label="Rotate screen" style="display:none">${ICONS.rotate}</button>
                         <button type="button" class="vp-btn vp-fs-btn" aria-label="Fullscreen">${ICONS.fullscreen}</button>
                     </div>
                 </div>
@@ -155,6 +158,7 @@ export class VideoPlayer {
             speedBtn: q('.vp-speed-btn'),
             qualityBtn: q('.vp-quality-btn'),
             pipBtn: q('.vp-pip-btn'),
+            rotateBtn: q('.vp-rotate-btn'),
             fsBtn: q('.vp-fs-btn'),
             speedMenu: q('.vp-speed-menu'),
             qualityMenu: q('.vp-quality-menu'),
@@ -216,6 +220,7 @@ export class VideoPlayer {
         });
 
         d.pipBtn.addEventListener('click', () => this.togglePiP());
+        d.rotateBtn.addEventListener('click', () => this.toggleRotate());
         d.fsBtn.addEventListener('click', () => this.toggleFullscreen());
 
         // Show controls on mouse movement.
@@ -479,6 +484,7 @@ export class VideoPlayer {
         const token = ++this.loadToken;
         this.destroyEngine();
         this.current = { link, title: options.title || '' };
+        this.rotated = false;
         this.errorActive = false;
         this.autoplayBlocked = false;
         this.wantPlay = true;
@@ -493,6 +499,7 @@ export class VideoPlayer {
         this.showBigPlay(false);
         this.setQualityOptions([]);
         this.resetVideoElement();
+        this.applyRotation();
         this.dom.played.style.width = '0%';
         this.dom.buffered.style.width = '0%';
         this.dom.cur.textContent = '0:00';
@@ -526,6 +533,7 @@ export class VideoPlayer {
         this.loadToken++;
         this.destroyEngine();
         this.current = null;
+        this.rotated = false;
         this.errorActive = false;
         this.wantPlay = false;
         this.autoplayBlocked = false;
@@ -537,6 +545,7 @@ export class VideoPlayer {
         this.closeMenus();
         this.setQualityOptions([]);
         this.resetVideoElement();
+        this.applyRotation();
         this.dom.played.style.width = '0%';
         this.dom.buffered.style.width = '0%';
         this.dom.cur.textContent = '0:00';
@@ -1045,6 +1054,48 @@ export class VideoPlayer {
         const isFs = this.isFullscreen();
         this.dom.fsBtn.innerHTML = isFs ? ICONS.exitFullscreen : ICONS.fullscreen;
         this.dom.fsBtn.setAttribute('aria-label', isFs ? 'Exit fullscreen' : 'Fullscreen');
+        if (this.dom.rotateBtn) {
+            this.dom.rotateBtn.style.display = isFs ? '' : 'none';
+        }
+        if (!isFs && this.rotated) {
+            this.rotated = false;
+            this.applyRotation();
+        }
+    }
+
+    toggleRotate() {
+        this.rotated = !this.rotated;
+        this.applyRotation();
+        if (this.rotated) {
+            try {
+                if (screen.orientation && typeof screen.orientation.lock === 'function') {
+                    screen.orientation.lock('landscape').catch(() => {});
+                }
+            } catch (error) { /* ignore */ }
+        } else {
+            try {
+                if (screen.orientation && typeof screen.orientation.unlock === 'function') {
+                    screen.orientation.unlock();
+                }
+            } catch (error) { /* ignore */ }
+        }
+        this.showControls();
+    }
+
+    applyRotation() {
+        const video = this.video;
+        if (!video) return;
+        if (this.rotated) {
+            const rect = this.root.getBoundingClientRect();
+            const w = rect.width || 1;
+            const h = rect.height || 1;
+            const scale = Math.max(w, h) / Math.min(w, h);
+            video.style.transform = `rotate(90deg) scale(${scale})`;
+            video.style.transformOrigin = 'center center';
+        } else {
+            video.style.transform = '';
+            video.style.transformOrigin = '';
+        }
     }
 
     // ─── UI state ───

@@ -12,6 +12,7 @@ import {
 } from './storage.js';
 import { ThumbnailQueue } from './thumbnailQueue.js';
 import { getSharedVideo } from './sharedLink.js';
+import { isTeraLink, isDirectMediaUrl } from './player/source.js';
 
 const tg = window.Telegram?.WebApp;
 if (tg) {
@@ -311,6 +312,28 @@ function openWatch(video) {
 
 // ─── SHARED VIDEO (URL / TELEGRAM START PARAM) ───
 
+async function fetchStreamMeta(link) {
+    if (!link) return null;
+    // Stream API is used for terabox links and non-direct URLs (same as player).
+    const useApi = isTeraLink(link) || !isDirectMediaUrl(link);
+    if (!useApi) return null;
+    try {
+        const res = await fetch(HOME_CONFIG.TERA_API + encodeURIComponent(link));
+        const json = await res.json();
+        const result = json && json.result;
+        const list = result && Array.isArray(result.response) ? result.response : [];
+        const item = list.find((entry) => entry && (entry.file_name || entry.file_size || entry.fast_stream_url || entry.stream_url || entry.download_url));
+        if (!item) return null;
+        return {
+            title: item.file_name || '',
+            size: item.file_size || '',
+            thumbnail: item.thumbnail || ''
+        };
+    } catch (error) {
+        return null;
+    }
+}
+
 async function loadSharedThumb() {
     if (!sharedVideo) return;
     const letter = (sharedVideo.title || '?').trim().charAt(0).toUpperCase() || '?';
@@ -320,6 +343,17 @@ async function loadSharedThumb() {
         fb.style.display = 'flex';
         fb.innerHTML = `<span class="fallback-letter">${escapeHtml(letter)}</span>`;
     };
+    // If stream API already gave a thumbnail, use it directly.
+    if (sharedVideo.thumbnail) {
+        const img = document.getElementById('simg-0');
+        const fb = document.getElementById('sfb-0');
+        if (img) {
+            img.onload = () => { img.style.display = 'block'; if (fb) fb.style.display = 'none'; };
+            img.onerror = () => { img.style.display = 'none'; showLetter(); };
+            img.src = sharedVideo.thumbnail;
+        }
+        return;
+    }
     try {
         const res = await fetch(THUMB_API, {
             method: 'POST',
@@ -349,15 +383,24 @@ async function loadSharedThumb() {
     }
 }
 
-function setupSharedVideo() {
+async function setupSharedVideo() {
     const shared = getSharedVideo();
     if (!shared) return;
+    // Fetch real title and size from the stream API when available.
+    const meta = await fetchStreamMeta(shared.link);
+    if (meta) {
+        if (meta.title) shared.title = meta.title;
+        if (meta.size) shared.size = meta.size;
+        if (meta.thumbnail && !shared.thumbnail) shared.thumbnail = meta.thumbnail;
+    }
+    const hasDetails = !!(meta && (meta.title || meta.size));
+    const headerText = hasDetails ? 'Shared video' : 'Your Video is ready';
     sharedVideo = shared;
     sharedSection.style.display = 'flex';
     sharedSection.style.flexDirection = 'column';
     sharedSection.style.gap = '0.75rem';
     sharedSection.style.marginBottom = '1.5rem';
-    sharedSection.innerHTML = `<div style="font-size:0.85rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#00ffff;text-shadow:0 0 8px rgba(0,255,255,0.4);">Shared video</div>` +
+    sharedSection.innerHTML = `<div style="font-size:0.85rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#00ffff;text-shadow:0 0 8px rgba(0,255,255,0.4);">${headerText}</div>` +
         buildCardHtml(shared, 0, getWatchlist(), { prefix: 's' });
     loadSharedThumb();
 }
